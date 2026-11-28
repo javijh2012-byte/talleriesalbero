@@ -2559,12 +2559,11 @@ function perFicha(id){
 async function perGuardar(id){
   const propia=!!id&&personas.find(x=>x.id===id)?.usuarioId===me?.id;
   if(!perEdit()&&!propia){await dlg({title:'Sin permiso',msg:'Solo puedes cambiar tus datos de contacto.'});return}
-  if(!perResolverTutor($('pf-tutor').value,id).ok){await dlg({title:'Tutor no encontrado',msg:'Escribe el nombre de la persona tal como aparece en la lista, o déjalo vacío.',ok:'Vale'});return}
   const nombre=$('pf-nom').value.trim();
   if(!nombre)return dlg({title:'Falta el nombre',msg:'Escribe el nombre de la persona.',ok:'Vale'});
   const padre=k=>({nombre:$('pf-p'+k+'-nom').value.trim(),apellidos:$('pf-p'+k+'-ape').value.trim(),telefono:$('pf-p'+k+'-tel').value.trim(),correo:$('pf-p'+k+'-cor').value.trim(),direccion:$('pf-p'+k+'-dir').value.trim()});
   const anterior=id?personas.find(x=>x.id===id):{};
-  const datos={nombre,apellidos:$('pf-ape').value.trim(),curso:$('pf-cur').value.trim(),correo:$('pf-cor').value.trim(),telefono:$('pf-tel').value.trim(),tutorId:perResolverTutor($('pf-tutor').value,id).id||'',usuarioId:$('pf-user').value||'',dni:$('pf-dni').value.trim(),telefonoPrivado:!!$('pf-telpriv')?.checked,padres:[padre(1),padre(2)],foto:perFotoTmp!==null?perFotoTmp:(anterior.foto||''),actualizado:Date.now()};
+  const datos={nombre,apellidos:$('pf-ape').value.trim(),curso:$('pf-cur').value.trim(),correo:$('pf-cor').value.trim(),telefono:$('pf-tel').value.trim(),tutorId:perResolverTutor($('pf-tutor').value,id).id||'',tutorNombre:$('pf-tutor').value.trim(),usuarioId:$('pf-user').value||'',dni:$('pf-dni').value.trim(),telefonoPrivado:!!$('pf-telpriv')?.checked,padres:[padre(1),padre(2)],foto:perFotoTmp!==null?perFotoTmp:(anterior.foto||''),actualizado:Date.now()};
   try{
     let pid=id;
     if(id)await firebase.firestore().collection('personas').doc(id).set(datos);
@@ -2695,7 +2694,7 @@ function perVer(id){
   const personal=staff||propia||rolMio()==='profesor';
   const verTelefono=!p.telefonoPrivado||staff||propia;
   const tutor=personas.find(x=>x.id===p.tutorId);
-  const tutorTxt=tutor?((tutor.nombre||'')+' '+(tutor.apellidos||'')).trim():'—';
+  const tutorTxt=tutor?((tutor.nombre||'')+' '+(tutor.apellidos||'')).trim():(p.tutorNombre||'—');
   const cu=users.find(x=>x.id===p.usuarioId);
   const edit=staff||propia;
   const fila=(lbl,val)=>`<div style="flex:1;min-width:160px"><small style="color:#7b6a55">${lbl}</small><div style="font-size:15px">${val}</div></div>`;
@@ -2778,13 +2777,17 @@ function pintarPermisos(u){
   }).join('');
 }
 
-// ===== Selector de tutor: lista de profesores con búsqueda =====
-let tutorMostrarTodas=false;
-function esProfesorPersona(p){const u=users.find(x=>x.id===p.usuarioId);return !!u&&u.rol==='profesor'}
+// ===== Tutor: nombres de la lista «Profesores IES Albero» =====
+let tutorNombres=[];
+function tutorListaOrigen(){
+  return lists.find(l=>(l.concepto||'').trim().toLowerCase()==='profesores ies albero');
+}
 function tutorPicker(){
+  const origen=tutorListaOrigen();
+  tutorNombres=origen?(origen.alumnos||[]).map(x=>String(x).trim()).filter(Boolean):[];
   ovHtml(`<h2>Elegir tutor</h2>
-  <input id="tp-q" placeholder="Buscar por nombre o apellidos" oninput="tutorListar()" style="margin-bottom:8px">
-  <label style="font-weight:400;display:flex;gap:8px;align-items:center;margin:0 0 8px"><input type="checkbox" id="tp-todas" ${tutorMostrarTodas?'checked':''} onchange="tutorMostrarTodas=this.checked;tutorListar()" style="width:auto"> Mostrar también a todas las personas</label>
+  ${origen?'':'<p class="err" style="color:#b04a3a">No encuentro la lista «Profesores IES Albero» en Listados.</p>'}
+  <input id="tp-q" placeholder="Buscar por nombre" oninput="tutorListar()" style="margin-bottom:8px">
   <div id="tp-lista" style="max-height:50vh;overflow:auto;border:1px solid #e6d9b8;border-radius:10px;padding:6px"></div>
   <div class="bar"><button class="b s" onclick="cerrarOv()">Cancelar</button></div>`);
   tutorListar();
@@ -2792,15 +2795,12 @@ function tutorPicker(){
 }
 function tutorListar(){
   const q=($('tp-q')?.value||'').trim().toLowerCase();
-  const base=personas.filter(p=>tutorMostrarTodas||esProfesorPersona(p));
-  const L=base.filter(p=>!q||`${p.nombre||''} ${p.apellidos||''}`.toLowerCase().includes(q))
-    .sort((a,b)=>(a.apellidos||'').localeCompare(b.apellidos||'','es',{sensitivity:'base'}));
-  $('tp-lista').innerHTML=L.map(p=>`<div class="item" style="cursor:pointer" onclick="tutorElegir('${p.id}')"><div><b>${esc(p.apellidos||'')}, ${esc(p.nombre||'')}</b></div><span>›</span></div>`).join('')
-    ||`<p style="color:#7b6a55;margin:8px">${tutorMostrarTodas?'No hay personas con ese nombre.':'No hay profesores con cuenta. Marca «Mostrar también a todas las personas».'}</p>`;
+  const L=tutorNombres.map((n,i)=>({n,i})).filter(({n})=>!q||n.toLowerCase().includes(q));
+  $('tp-lista').innerHTML=L.map(({n,i})=>`<div class="item" style="cursor:pointer" onclick="tutorElegir(${i})"><div><b>${esc(n)}</b></div><span>›</span></div>`).join('')
+    ||'<p style="color:#7b6a55;margin:8px">No hay nombres que coincidan.</p>';
 }
-function tutorElegir(id){
-  const p=personas.find(x=>x.id===id);if(!p)return;
-  $('pf-tutor').value=((p.apellidos||'')+', '+(p.nombre||'')).trim();
+function tutorElegir(i){
+  $('pf-tutor').value=tutorNombres[i]||'';
   cerrarOv();
 }
 
