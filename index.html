@@ -943,7 +943,7 @@ function editUser(id){
   $('u-nombre').value=u.nombre||'';$('u-user').value=u.usuario||'';$('u-user').disabled=!!id;$('u-pass').value='';$('u-pass').placeholder=id?'Dejar vacía para no cambiarla':'Contraseña';$('u-correo').value=u.correo||'';$('u-tel').value=u.telefono||'';
   $('u-activo').checked=id?u.activo!==false:true;$('u-activo').disabled=id==='admin';
   $('u-admin').checked=!!u.admin;$('u-admin').disabled=id==='admin';$('u-adminrow').classList.toggle('hide',!me.admin);
-  $('u-perms').innerHTML=PERMS.map(([k,t])=>`<label class="ck"><input type="checkbox" data-p="${k}" ${hasP(u,k)?'checked':''}> ${t}</label>`).join('');
+  pintarPermisos(u);
   const self=!!id&&id===me.id;
   $('u-activo').disabled=id==='admin'||self;$('u-admin').disabled=id==='admin'||self;
   document.querySelectorAll('#u-perms input').forEach(i=>i.disabled=self);
@@ -2460,7 +2460,7 @@ const POL_DEF={
 const polDe=k=>(cfg.pol&&typeof cfg.pol[k]==='string'&&cfg.pol[k].trim())?cfg.pol[k]:POL_DEF[k];
 let mensajesAt=[];
 function pieLegalHtml(){
-  return `<footer id="pie-legal" style="position:fixed;left:0;right:0;bottom:0;z-index:55;background:#fbf8f1;border-top:1px solid #e6d9b8;padding:8px;text-align:center;font-size:13px;color:#6b5a45;display:flex;gap:14px;justify-content:center;flex-wrap:wrap"><a href="#" onclick="event.preventDefault();secAtencionAbrir()">Servicio de atención al usuario</a><a href="#" onclick="event.preventDefault();verPolitica('privacidad')">Política de privacidad</a><a href="#" onclick="event.preventDefault();verPolitica('cookies')">Política de cookies</a></footer>`;
+  return `<footer id="pie-legal" style="position:fixed;left:0;right:0;bottom:0;z-index:55;background:#fff;border-top:3px solid var(--must);padding:8px 12px;text-align:center;font-size:13px;color:var(--dark);display:flex;gap:10px 18px;justify-content:center;align-items:center;flex-wrap:wrap;box-shadow:0 -2px 8px rgba(62,39,19,.08)"><a href="#" style="color:var(--brown);font-weight:600;text-decoration:none" onclick="event.preventDefault();secAtencionAbrir()">Servicio de atención al usuario</a><a href="#" style="color:var(--brown);font-weight:600;text-decoration:none" onclick="event.preventDefault();verPolitica('privacidad')">Política de privacidad</a><a href="#" style="color:var(--brown);font-weight:600;text-decoration:none" onclick="event.preventDefault();verPolitica('cookies')">Política de cookies</a></footer>`;
 }
 function verPolitica(k){
   const t=k==='cookies'?'Política de cookies':'Política de privacidad';
@@ -2759,6 +2759,21 @@ function perResolverTutor(txt,selfId){
     return a===t||b===t||(x.nombre||'').toLowerCase()===t;
   });
   return c?{id:c.id,ok:true}:{id:'',ok:false};
+}
+
+// ===== Permisos agrupados por sección (desplegables) =====
+const PERM_GRUPOS=[['listados','Listados'],['encuestas','Encuestas'],['socios','Socios'],['horarios','Horarios'],['secretaria','Secretaría'],['personas','Personas'],['politicas','Políticas y atención']];
+function pintarPermisos(u){
+  const grupos=PERM_GRUPOS.map(([pre,titulo])=>[titulo,PERMS.filter(([k])=>k.startsWith(pre))]);
+  const resto=PERMS.filter(([k])=>!PERM_GRUPOS.some(([pre])=>k.startsWith(pre)));
+  if(resto.length)grupos.push(['Administración',resto]);
+  $('u-perms').innerHTML=grupos.filter(([,l])=>l.length).map(([titulo,l])=>{
+    const marcados=l.filter(([k])=>hasP(u,k)).length;
+    return `<details style="border:1px solid #e6d9b8;border-radius:10px;padding:8px 12px;margin:6px 0;background:#fff">
+      <summary style="cursor:pointer;font-weight:600;color:#3e2713">${esc(titulo)} <small style="color:#7b6a55;font-weight:400">· ${marcados} de ${l.length}</small></summary>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 14px;margin-top:10px">${l.map(([k,t])=>`<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;font-weight:400;margin:0;line-height:1.35"><input type="checkbox" data-p="${k}" ${hasP(u,k)?'checked':''} style="width:auto;margin-top:2px;flex:none"><span>${esc(t)}</span></label>`).join('')}</div>
+    </details>`;
+  }).join('');
 }
 
 function secRellenar1(id){
