@@ -2557,11 +2557,12 @@ function perFicha(id){
 async function perGuardar(id){
   const propia=!!id&&personas.find(x=>x.id===id)?.usuarioId===me?.id;
   if(!perEdit()&&!propia){await dlg({title:'Sin permiso',msg:'Solo puedes cambiar tus datos de contacto.'});return}
+  if(!perResolverTutor($('pf-tutor').value,id).ok){await dlg({title:'Tutor no encontrado',msg:'Escribe el nombre de la persona tal como aparece en la lista, o déjalo vacío.',ok:'Vale'});return}
   const nombre=$('pf-nom').value.trim();
   if(!nombre)return dlg({title:'Falta el nombre',msg:'Escribe el nombre de la persona.',ok:'Vale'});
   const padre=k=>({nombre:$('pf-p'+k+'-nom').value.trim(),apellidos:$('pf-p'+k+'-ape').value.trim(),telefono:$('pf-p'+k+'-tel').value.trim(),correo:$('pf-p'+k+'-cor').value.trim(),direccion:$('pf-p'+k+'-dir').value.trim()});
   const anterior=id?personas.find(x=>x.id===id):{};
-  const datos={nombre,apellidos:$('pf-ape').value.trim(),curso:$('pf-cur').value.trim(),correo:$('pf-cor').value.trim(),telefono:$('pf-tel').value.trim(),tutorId:(personas.find(x=>((x.apellidos||'')+', '+(x.nombre||'')).trim()===$('pf-tutor').value.trim())||{}).id||'',usuarioId:$('pf-user').value||'',dni:$('pf-dni').value.trim(),telefonoPrivado:!!$('pf-telpriv')?.checked,padres:[padre(1),padre(2)],foto:perFotoTmp!==null?perFotoTmp:(anterior.foto||''),actualizado:Date.now()};
+  const datos={nombre,apellidos:$('pf-ape').value.trim(),curso:$('pf-cur').value.trim(),correo:$('pf-cor').value.trim(),telefono:$('pf-tel').value.trim(),tutorId:perResolverTutor($('pf-tutor').value,id).id||'',usuarioId:$('pf-user').value||'',dni:$('pf-dni').value.trim(),telefonoPrivado:!!$('pf-telpriv')?.checked,padres:[padre(1),padre(2)],foto:perFotoTmp!==null?perFotoTmp:(anterior.foto||''),actualizado:Date.now()};
   try{
     let pid=id;
     if(id)await firebase.firestore().collection('personas').doc(id).set(datos);
@@ -2613,12 +2614,6 @@ async function perVerTarjeta(id,silencioso){
 }
 // ===== Ficha única: datos de la persona + cuenta (según permisos) =====
 const copiarTxt=id=>{const t=$(id)?.textContent||'';if(navigator.clipboard)navigator.clipboard.writeText(t)};
-function cuentaHtml(cu,propia,admin){
-  const permisos=Object.keys(cu.permisos||{}).filter(k=>cu.permisos[k]).map(k=>(PERMS.find(x=>x[0]===k)||[k,k])[1]);
-  const contra=cu.authEmail?('cuenta de acceso creada'+(cu.passFecha?' · cambiada el '+esc(cu.passFecha):(cu.migradaFecha?' · creada el '+esc(cu.migradaFecha):''))):'sin cuenta de acceso en Firebase';
-  return `<p style="margin:0 0 8px"><b>Usuario de acceso:</b> ${esc(cu.usuario||'')}${cu.admin?' · administrador':''}<br><b>Rol:</b> ${esc(PER_ROLES[cu.admin?'administrador':(cu.rol||'usuario')]||'Usuario')}<br><b>Estado:</b> ${cu.activo===false?'Deshabilitada':'Activa'}<br><b>Contraseña:</b> ${contra}<br><b>Permisos:</b> ${permisos.length?esc(permisos.join(', ')):'ninguno'}<br><b>Código de acceso:</b> <span id="per-cod-estado">${admin?'cargando…':'pídelo al administrador si lo necesitas'}</span></p>
-  <div class="fl" style="gap:6px;flex-wrap:wrap">${admin?`<button class="b s" onclick="editUser('${cu.id}')">Editar permisos</button><button class="b s" onclick="perRestablecer('${cu.id}')">Restablecer contraseña</button>`:''}${propia?`<button class="b s" onclick="perPedirCodigo()">Pedir nuevo código</button>`:''}${(admin||propia)?`<button class="b s" onclick="perVerCodigo('${cu.id}')">Ver código</button>`:''}</div>`;
-}
 async function perCodigoEstado(cu){
   try{
     if(!secCodigos.length)await secCargarCodigos();
@@ -2631,48 +2626,7 @@ async function perPedirCodigo(){
   await firebase.firestore().collection('mensajes').add({nombre:me.nombre||me.usuario,contacto:me.correo||'',tipo:'Nuevo código de acceso',texto:'Solicita un código nuevo de Secretaría.',estado:'pendiente',fecha:new Date().toLocaleString('es-ES'),creado:Date.now()});
   await dlg({title:'Solicitud enviada',msg:'El administrador la verá en Ajustes → Solicitudes.',ok:'Vale'});
 }
-async function perRestablecer(uid){
-  const u=users.find(x=>x.id===uid);if(!u)return;
-  if(!(await dlg({title:'Restablecer contraseña',msg:'Se creará una cuenta nueva con una contraseña temporal y la cuenta anterior dejará de servir. ¿Continuar?',ok:'Continuar',cancel:'Cancelar'})))return;
-  const base=(u.usuario||'').toLowerCase().replace(/[^a-z0-9._-]/g,'');
-  const usados=new Set(users.map(x=>x.authEmail).filter(Boolean));
-  let n=2,email=base+n+'@cuentas.albero.local';
-  while(usados.has(email)){n++;email=base+n+'@cuentas.albero.local'}
-  const A='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-  const pass=Array.from(crypto.getRandomValues(new Uint32Array(10)),x=>A[x%A.length]).join('');
-  const appR=firebase.initializeApp(FIREBASE_CONFIG,'rest-'+Date.now());
-  let uidAuth;
-  try{const c=await appR.auth().createUserWithEmailAndPassword(email,pass);uidAuth=c.user.uid;await appR.auth().signOut()}
-  catch(e){await appR.delete();return dlg({title:'No se pudo crear la cuenta',msg:String(e.message||e.code),ok:'Vale'})}
-  await appR.delete();
-  await firebase.firestore().collection('usuarios').doc(uid).update({authUid:uidAuth,authEmail:email,passFecha:new Date().toLocaleString('es-ES')});
-  histLog('Contraseña','Contraseña restablecida (cuenta nueva) para '+(u.nombre||u.usuario));
-  ovHtml(`<h2>Contraseña temporal</h2><p>Envíala a la persona. Se muestra una sola vez.</p><p>Usuario: <b>${esc(email.split('@')[0])}</b></p><p>Contraseña: <code id="rt-pw">${esc(pass)}</code></p><div class="bar"><button class="b s" onclick="copiarTxt('rt-pw')">Copiar contraseña</button><button class="b" onclick="cerrarOv()">Cerrar</button></div>`);
-}
-
 // ===== Visibilidad: público (nombre, apellidos, curso, tutor, foto, correo, teléfono) y personal (DNI, padres) =====
-function perVer(id){
-  const p=personas.find(x=>x.id===id);if(!p)return;
-  const propia=!!me&&p.usuarioId===me.id;
-  const staff=perEdit()||can('gestionar_usuarios');
-  const personal=staff||propia||rolMio()==='profesor';
-  const verTelefono=!p.telefonoPrivado||staff||propia;
-  const tutor=personas.find(x=>x.id===p.tutorId);
-  const tutorTxt=tutor?((tutor.nombre||'')+' '+(tutor.apellidos||'')).trim():'—';
-  const cu=users.find(x=>x.id===p.usuarioId);
-  const edit=staff||propia;
-  $('per-body').innerHTML=`<div class="card">
-   <div class="fl" style="gap:6px;flex-wrap:wrap;justify-content:space-between"><button class="b s" onclick="pintarPer()">← Volver</button>${edit?`<button class="b" title="Editar" onclick="perFicha('${id}')">✏️ Editar</button>`:''}</div>
-   <div class="fl" style="gap:14px;align-items:center;margin-top:12px;flex-wrap:wrap">${p.foto?`<img src="${p.foto}" style="width:130px;height:130px;border-radius:12px;object-fit:cover">`:'<div style="width:130px;height:130px;border-radius:12px;background:#eee"></div>'}<div><h2 style="margin:0">${esc(p.nombre||'')} ${esc(p.apellidos||'')}</h2><small>${esc(p.curso||'')}</small><br><small>Tutor: ${esc(tutorTxt)}</small></div></div>
-   <p style="margin-top:12px"><b>Correo:</b> ${esc(p.correo||'—')}<br><b>Teléfono:</b> ${verTelefono?esc(p.telefono||'—'):'<i>oculto</i>'}</p>
-   ${personal?`<h3 style="margin-top:14px">Datos personales</h3><p><b>DNI:</b> ${esc(p.dni||'—')}</p>${(p.padres||[]).map((q,i)=>`<p><b>Padre/madre ${i+1}:</b> ${esc((q.nombre||'')+' '+(q.apellidos||''))}<br>Teléfono: ${esc(q.telefono||'—')} · Correo: ${esc(q.correo||'—')}<br>Dirección: ${esc(q.direccion||'—')}</p>`).join('')}`:''}
-   ${(can('gestionar_usuarios')||propia)&&cu?`<h3 style="margin-top:14px">Cuenta de acceso</h3>${cuentaHtml(cu,propia,can('gestionar_usuarios'))}`:''}
-   <div>${staff?`<div class="fl" style="gap:6px;flex-wrap:wrap"><button class="b s" onclick="perVerTarjeta('${id}')">Ver tarjeta de pase</button><button class="b s" onclick="perTarjetaPDF(['${id}'])">Descargar tarjeta (PDF)</button></div>`:''}<div id="per-tarjeta" style="margin-top:8px"></div></div>
-  </div>`;
-  perVerTarjeta(id,true);
-  if(can('gestionar_usuarios')&&cu)perCodigoEstado(cu);
-}
-
 async function perVerCodigo(uid){
   const cu=users.find(x=>x.id===uid);
   if(!me?.authEmail)return dlg({title:'Sin cuenta de acceso',msg:'Tu cuenta todavía no tiene acceso con Firebase. Pide al administrador que la cree.',ok:'Vale'});
@@ -2723,6 +2677,88 @@ async function perTarjetaPDF(ids){
     }
   }
   pdf.save(ids.length===1?'Pase - '+lista[0].apellidos+' '+lista[0].nombre+'.pdf':'Pases de taller.pdf');
+}
+
+// ===== Ficha de persona: diseño ordenado, sin pedir clave al abrir, cambios de contraseña y solicitudes =====
+function cuentaHtml(cu,propia,admin){
+  const permisos=Object.keys(cu.permisos||{}).filter(k=>cu.permisos[k]).map(k=>(PERMS.find(x=>x[0]===k)||[k,k])[1]);
+  const contra=cu.authEmail?('cuenta creada'+(cu.passFecha?' · cambiada el '+esc(cu.passFecha):(cu.migradaFecha?' · creada el '+esc(cu.migradaFecha):''))):'sin cuenta de acceso';
+  return `<p style="margin:0 0 8px"><b>Usuario:</b> ${esc(cu.usuario||'')}${cu.admin?' · administrador':''}<br><b>Rol:</b> ${esc(PER_ROLES[cu.admin?'administrador':(cu.rol||'usuario')]||'Usuario')}<br><b>Estado:</b> ${cu.activo===false?'Deshabilitada':'Activa'}<br><b>Contraseña:</b> ${contra}<br><b>Permisos:</b> ${permisos.length?esc(permisos.join(', ')):'ninguno'}</p>
+  <div class="fl" style="gap:6px;flex-wrap:wrap">${(admin||propia)?`<button class="b s" onclick="perVerCodigo('${cu.id}')">Ver código</button>`:''}${propia?`<button class="b s" onclick="perCambiarPass()">Cambiar contraseña</button><button class="b s" onclick="perPedirRestablecer()">Restablecer contraseña</button><button class="b s" onclick="perPedirCodigo()">Pedir nuevo código</button>`:''}${admin?`<button class="b s" onclick="editUser('${cu.id}')">Editar permisos</button><button class="b s" onclick="perRestablecer('${cu.id}')">Restablecer contraseña</button>`:''}</div>`;
+}
+function perVer(id){
+  const p=personas.find(x=>x.id===id);if(!p)return;
+  const propia=!!me&&p.usuarioId===me.id;
+  const staff=perEdit()||can('gestionar_usuarios');
+  const personal=staff||propia||rolMio()==='profesor';
+  const verTelefono=!p.telefonoPrivado||staff||propia;
+  const tutor=personas.find(x=>x.id===p.tutorId);
+  const tutorTxt=tutor?((tutor.nombre||'')+' '+(tutor.apellidos||'')).trim():'—';
+  const cu=users.find(x=>x.id===p.usuarioId);
+  const edit=staff||propia;
+  const fila=(lbl,val)=>`<div style="flex:1;min-width:160px"><small style="color:#7b6a55">${lbl}</small><div style="font-size:15px">${val}</div></div>`;
+  $('per-body').innerHTML=`<div class="card">
+   <div class="fl" style="gap:6px;flex-wrap:wrap;justify-content:space-between"><button class="b s" onclick="pintarPer()">← Volver</button>${edit?`<button class="b" title="Editar" onclick="perFicha('${id}')">✏️ Editar</button>`:''}</div>
+   <div class="fl" style="gap:16px;align-items:center;margin-top:12px;flex-wrap:wrap">${p.foto?`<img src="${p.foto}" style="width:140px;height:140px;border-radius:12px;object-fit:cover">`:'<div style="width:140px;height:140px;border-radius:12px;background:#eee"></div>'}<div><h2 style="margin:0">${esc(p.nombre||'')}</h2><h2 style="margin:0;font-weight:400">${esc(p.apellidos||'')}</h2></div></div>
+   <div class="fl" style="gap:12px;flex-wrap:wrap;margin-top:14px">${fila('Curso',esc(p.curso||'—'))}${fila('Tutor',esc(tutorTxt))}</div>
+   <div class="fl" style="gap:12px;flex-wrap:wrap;margin-top:12px">${fila('Correo',esc(p.correo||'—'))}${fila('Teléfono',verTelefono?esc(p.telefono||'—'):'<i>oculto</i>')}</div>
+   ${personal?`<h3 style="margin:16px 0 4px;font-size:15px">Datos personales</h3><div class="fl" style="gap:12px;flex-wrap:wrap">${fila('DNI',esc(p.dni||'—'))}</div>${(p.padres||[]).map((q,i)=>`<h3 style="margin:14px 0 4px;font-size:15px">Padre/madre ${i+1}</h3><div class="fl" style="gap:12px;flex-wrap:wrap">${fila('Nombre',esc((q.nombre||'')+' '+(q.apellidos||'')))}${fila('Teléfono',esc(q.telefono||'—'))}${fila('Correo',esc(q.correo||'—'))}${fila('Dirección',esc(q.direccion||'—'))}</div>`).join('')}`:''}
+   ${(staff||propia)&&cu?`<h3 style="margin:16px 0 4px;font-size:15px">Cuenta de acceso</h3>${cuentaHtml(cu,propia,staff)}`:''}
+   <div style="margin-top:14px">${staff?`<div class="fl" style="gap:6px;flex-wrap:wrap"><button class="b s" onclick="perVerTarjeta('${id}')">Ver tarjeta de pase</button><button class="b s" onclick="perTarjetaPDF(['${id}'])">Descargar tarjeta (PDF)</button></div>`:''}<div id="per-tarjeta" style="margin-top:8px"></div></div>
+  </div>`;
+  perVerTarjeta(id,true);
+}
+function perCambiarPass(){
+  ovHtml(`<h2>Cambiar contraseña</h2><label>Contraseña actual</label><input id="cp-a" type="password"><label>Contraseña nueva (mínimo 6 caracteres)</label><input id="cp-n" type="password"><label>Repite la nueva</label><input id="cp-r" type="password"><div class="bar"><button class="b s" onclick="cerrarOv()">Cancelar</button><button class="b" onclick="perCambiarPassGuardar()">Cambiar</button></div>`);
+}
+async function perCambiarPassGuardar(){
+  const a=$('cp-a').value,n=$('cp-n').value,r=$('cp-r').value;
+  if(n.length<6)return dlg({title:'Muy corta',msg:'Usa al menos 6 caracteres.',ok:'Vale'});
+  if(n!==r)return dlg({title:'No coinciden',msg:'Las dos contraseñas nuevas deben ser iguales.',ok:'Vale'});
+  try{
+    const fu=firebase.auth().currentUser;
+    await fu.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(me.authEmail,a));
+    await fu.updatePassword(n);
+    await firebase.firestore().collection('usuarios').doc(me.id).update({passFecha:new Date().toLocaleString('es-ES')});
+    histLog('Contraseña','Cambió su contraseña: '+(me.nombre||me.usuario));
+    cerrarOv();
+    dlg({title:'Contraseña cambiada',msg:'La próxima vez entra con la nueva.',ok:'Vale'});
+  }catch(e){dlg({title:'No se pudo cambiar',msg:'Revisa la contraseña actual.',ok:'Vale'})}
+}
+async function perPedirRestablecer(){
+  await firebase.firestore().collection('mensajes').add({nombre:me.nombre||me.usuario,contacto:me.correo||'',tipo:'Restablecer contraseña',texto:'Ha olvidado su contraseña y pide que se la restablezcan.',estado:'pendiente',fecha:new Date().toLocaleString('es-ES'),creado:Date.now()});
+  dlg({title:'Solicitud enviada',msg:'El administrador te enviará una contraseña temporal.',ok:'Vale'});
+}
+async function perRestablecer(uid){
+  const u=users.find(x=>x.id===uid);if(!u)return;
+  const pw=await dlg({title:'Confirma tu contraseña',msg:'Escribe tu contraseña de administrador para restablecer la de '+(u.nombre||u.usuario)+'.',input:{type:'password',placeholder:'Tu contraseña'},ok:'Continuar',cancel:'Cancelar'});
+  if(!pw)return;
+  try{await firebase.auth().currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(me.authEmail,pw))}
+  catch(e){return dlg({title:'Contraseña incorrecta',msg:'No se ha restablecido nada.',ok:'Vale'})}
+  const base=(u.usuario||'').toLowerCase().replace(/[^a-z0-9._-]/g,'');
+  const usados=new Set(users.map(x=>x.authEmail).filter(Boolean));
+  let n=2,email=base+n+'@cuentas.albero.local';
+  while(usados.has(email)){n++;email=base+n+'@cuentas.albero.local'}
+  const A='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  const temp=Array.from(crypto.getRandomValues(new Uint32Array(10)),x=>A[x%A.length]).join('');
+  const appR=firebase.initializeApp(FIREBASE_CONFIG,'rest-'+Date.now());
+  let uidAuth;
+  try{const c=await appR.auth().createUserWithEmailAndPassword(email,temp);uidAuth=c.user.uid;await appR.auth().signOut()}
+  catch(e){await appR.delete();return dlg({title:'No se pudo crear la cuenta',msg:String(e.message||e.code),ok:'Vale'})}
+  await appR.delete();
+  await firebase.firestore().collection('usuarios').doc(uid).update({authUid:uidAuth,authEmail:email,passFecha:new Date().toLocaleString('es-ES')});
+  histLog('Contraseña','Contraseña restablecida (cuenta nueva) para '+(u.nombre||u.usuario));
+  ovHtml(`<h2>Contraseña temporal</h2><p>Envíasela a la persona. Se muestra una sola vez.</p><p>Usuario: <b>${esc(email.split('@')[0])}</b></p><p>Contraseña: <code id="rt-pw" style="font-size:16px">${esc(temp)}</code></p><div class="bar"><button class="b s" onclick="copiarTxt('rt-pw')">Copiar contraseña</button><button class="b" onclick="cerrarOv()">Cerrar</button></div>`);
+}
+function perResolverTutor(txt,selfId){
+  const t=String(txt||'').trim().toLowerCase();
+  if(!t)return {id:'',ok:true};
+  const c=personas.filter(x=>x.id!==selfId).find(x=>{
+    const a=((x.apellidos||'')+', '+(x.nombre||'')).trim().toLowerCase();
+    const b=((x.nombre||'')+' '+(x.apellidos||'')).trim().toLowerCase();
+    return a===t||b===t||(x.nombre||'').toLowerCase()===t;
+  });
+  return c?{id:c.id,ok:true}:{id:'',ok:false};
 }
 
 function secRellenar1(id){
