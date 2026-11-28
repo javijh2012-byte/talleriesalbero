@@ -13,6 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <style>
@@ -433,17 +434,20 @@ async function entrar(){
   if(!users.length){e.textContent=dbErr?'Error con la base de datos: '+dbErr:'Conectando… inténtalo de nuevo en unos segundos';return}
   const x=users.find(y=>y.id===u||(y.usuario||'').toLowerCase()===u);
   let ok=false;
-  try{ok=!!x&&await checkPass(x,p)}catch(er){e.textContent='Este navegador no puede cifrar contraseñas. Abre la app con https.';return}
+  try{
+    if(x&&x.authEmail){await firebase.auth().signInWithEmailAndPassword(x.authEmail,p);ok=true}
+    else ok=!!x&&await checkPass(x,p);
+  }catch(er){ok=false}
   if(!ok){e.textContent='Usuario o contraseña incorrectos';return}
   if(x.activo===false){e.textContent=x.pendiente?'Tu cuenta está pendiente de activación. El administrador te dará acceso.':'Usuario deshabilitado';return}
   sessionStorage.setItem('albero_sess',x.id);
   if($('lg-rec').checked)localStorage.setItem('albero_sess_l',x.id);else localStorage.removeItem('albero_sess_l');
   abrirSesion(x);
-  if(!x.hash)upgradePass(x,p).catch(()=>{});
+  if(!x.authEmail&&!x.hash)upgradePass(x,p).catch(()=>{});
   if(x.admin||x.id==='admin')migrarClaves();
 }
 function abrirSesion(u){if(window.FORM_PUBLICO)return;me=u;$('pinerr').textContent='';$('lg-p').value='';$('login').classList.add('hide');$('app').classList.remove('hide');$('who').textContent=u.nombre||u.usuario;go('home')}
-function salir(){me=null;sessionStorage.removeItem('albero_sess');localStorage.removeItem('albero_sess_l');$('app').classList.add('hide');$('login').classList.remove('hide')}
+function salir(){try{firebase.auth().signOut()}catch(er){}me=null;sessionStorage.removeItem('albero_sess');localStorage.removeItem('albero_sess_l');$('app').classList.add('hide');$('login').classList.remove('hide')}
 ['lg-u','lg-p'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')entrar()}));
 function dlg({title,msg='',input=null,ok='Aceptar',cancel=null}){
   return new Promise(res=>{
@@ -911,11 +915,21 @@ async function copiaRestaurar(inp){
 }
 async function cambiarPass(){
   const a=$('m-act').value,n=$('m-new').value,r=$('m-rep').value;
-  let okA=false;try{okA=await checkPass(me,a)}catch(er){}
-  if(!okA){await dlg({title:'Contraseña incorrecta',msg:'La contraseña actual no coincide.'});return}
-  if(n.length<3){await dlg({title:'Contraseña muy corta',msg:'Usa al menos 3 caracteres.'});return}
+  if(n.length<6){await dlg({title:'Contraseña muy corta',msg:'Usa al menos 6 caracteres.'});return}
   if(n!==r){await dlg({title:'No coinciden',msg:'Las dos contraseñas nuevas deben ser iguales.'});return}
-  try{await gs.upd('usuarios',me.id,{...(await mkPass(n)),pass:delField()});histLog('Contraseña','Cambió su contraseña: '+(me.nombre||me.usuario))}catch(e){await dlg({title:'No se pudo guardar',msg:String(e.code||e.message||e)});return}
+  if(me.authEmail){
+    try{
+      const fu=firebase.auth().currentUser;
+      if(!fu)throw {code:'sin-sesion',message:'Vuelve a entrar en la app y prueba otra vez.'};
+      await fu.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(me.authEmail,a));
+      await fu.updatePassword(n);
+    }catch(e){await dlg({title:'No se pudo cambiar',msg:'Revisa la contraseña actual. '+(e.message||e.code||'')});return}
+  }else{
+    let okA=false;try{okA=await checkPass(me,a)}catch(er){}
+    if(!okA){await dlg({title:'Contraseña incorrecta',msg:'La contraseña actual no coincide.'});return}
+    try{await gs.upd('usuarios',me.id,{...(await mkPass(n)),pass:delField()})}catch(e){await dlg({title:'No se pudo guardar',msg:String(e.code||e.message||e)});return}
+  }
+  histLog('Contraseña','Cambió su contraseña: '+(me.nombre||me.usuario));
   ['m-act','m-new','m-rep'].forEach(i=>$(i).value='');
   await dlg({title:'Contraseña cambiada',msg:'La próxima vez entra con la nueva.'});
 }
