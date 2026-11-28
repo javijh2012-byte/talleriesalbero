@@ -923,6 +923,7 @@ async function cambiarPass(){
       if(!fu)throw {code:'sin-sesion',message:'Vuelve a entrar en la app y prueba otra vez.'};
       await fu.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(me.authEmail,a));
       await fu.updatePassword(n);
+      await firebase.firestore().collection('usuarios').doc(me.id).update({passFecha:new Date().toLocaleString('es-ES')}).catch(()=>{});
     }catch(e){await dlg({title:'No se pudo cambiar',msg:'Revisa la contraseña actual. '+(e.message||e.code||'')});return}
   }else{
     let okA=false;try{okA=await checkPass(me,a)}catch(er){}
@@ -958,8 +959,17 @@ async function guardarUser(){
   const permisos={};document.querySelectorAll('#u-perms input').forEach(i=>permisos[i.dataset.p]=i.checked);
   const old=(editId&&users.find(x=>x.id===editId))||{},self=!!editId&&editId===me.id;
   let cred;
-  try{cred=pass?await mkPass(pass):(old.hash?{salt:old.salt,hash:old.hash}:(old.pass?{pass:old.pass}:{}))}
-  catch(er){await dlg({title:'No se pudo cifrar',msg:'Abre la app con https para poder guardar contraseñas.'});return}
+  if(!editId&&pass){
+    const emailNuevo=usuario+'@cuentas.albero.local';
+    const appAlta=firebase.initializeApp(FIREBASE_CONFIG,'alta-'+Date.now());
+    try{const c=await appAlta.auth().createUserWithEmailAndPassword(emailNuevo,pass);cred={authUid:c.user.uid,authEmail:emailNuevo};await appAlta.auth().signOut()}
+    catch(er){await appAlta.delete();await dlg({title:'No se pudo crear la cuenta',msg:String(er.message||er.code)});return}
+    await appAlta.delete();
+  }else if(old.authEmail){cred={authUid:old.authUid,authEmail:old.authEmail}}
+  else{
+    try{cred=pass?await mkPass(pass):(old.hash?{salt:old.salt,hash:old.hash}:(old.pass?{pass:old.pass}:{}))}
+    catch(er){await dlg({title:'No se pudo cifrar',msg:'Abre la app con https para poder guardar contraseñas.'});return}
+  }
   histLog('Cuenta',(id?'Modificada: ':'Nueva: ')+$('u-nombre').value.trim());gs.set('usuarios',id,{usuario:old.usuario||usuario,nombre:$('u-nombre').value.trim()||usuario,...cred,correo:$('u-correo').value.trim().toLowerCase(),telefono:$('u-tel').value.trim(),...(old.creado?{creado:old.creado}:{}),pendiente:!!old.pendiente&&!$('u-activo').checked,
     admin:id==='admin'?true:(self?!!old.admin:(me.admin?$('u-admin').checked:!!old.admin)),activo:id==='admin'?true:(self?old.activo!==false:$('u-activo').checked),permisos:self?(old.permisos||{}):permisos});
   const habil=!!old.pendiente&&$('u-activo').checked,tel=$('u-tel').value.trim(),nom=$('u-nombre').value.trim()||usuario,mail=$('u-correo').value.trim().toLowerCase();
@@ -1995,7 +2005,7 @@ async function secLlamar(datos){
   try{return await r.json()}
   catch(e){return {ok:false,error:'La hoja no ha respondido bien. Haz una Nueva implementación del script y comprueba que la URL termine en /exec.'}}
 }
-const SEC_SCRIPT_URL='https://script.google.com/macros/s/AKfycbw4YaqEjdFRDD0uwVwo8QGwqDQi6UxMCJevDAooRl4TixQcGmPLTT5IdwijZvZQgLZI_w/exec';
+const SEC_SCRIPT_URL='https://script.google.com/macros/s/AKfycbzilzF5_96S37-m4I48NVRehA8_PMXJUI-N9ikUkLxyAoIojGrnkOw3Ttku_k85kMJcrQ/exec';
 let secClaveAdmin=null;
 async function secPedirClave(){
   if(secClaveAdmin)return secClaveAdmin;
@@ -2036,7 +2046,7 @@ async function secPanelAccesos(){
 async function secNuevoCodigo(){
   const uid=$('sc-user').value;if(!uid)return;
   const u=users.find(x=>x.id===uid);
-  const j=await secAdm({accion:'crear',usuarioApp:uid,nombre:u?.nombre||u?.usuario||'',apellidos:u?.apellidos||'',correo:u?.correo||''});
+  const j=await secAdm({accion:'crear',usuarioApp:uid,nombre:u?.nombre||u?.usuario||'',apellidos:u?.apellidos||'',correo:u?.correo||'',correoAcceso:u?.authEmail||''});
   if(!j)return;
   if(!j.ok)return dlg({title:'No se pudo crear',msg:j.error,ok:'Vale'});
   await secPanelAccesos();
@@ -2219,7 +2229,7 @@ function secPintarScan(){
 async function secGenerarCodigoPersona(){
   const {uid,d}=secPrev;
   const u=users.find(x=>x.id===uid);
-  const j=await secAdm({accion:'crear',usuarioApp:uid,nombre:u?.nombre||u?.usuario||'',apellidos:u?.apellidos||'',correo:u?.correo||''});
+  const j=await secAdm({accion:'crear',usuarioApp:uid,nombre:u?.nombre||u?.usuario||'',apellidos:u?.apellidos||'',correo:u?.correo||'',correoAcceso:u?.authEmail||''});
   if(!j)return;
   if(!j.ok&&!/ya tiene/i.test(j.error||''))return dlg({title:'No se pudo generar',msg:j.error,ok:'Vale'});
   await secCargarCodigos();
@@ -2450,7 +2460,7 @@ const POL_DEF={
 const polDe=k=>(cfg.pol&&typeof cfg.pol[k]==='string'&&cfg.pol[k].trim())?cfg.pol[k]:POL_DEF[k];
 let mensajesAt=[];
 function pieLegalHtml(){
-  return `<footer id="pie-legal" style="margin-top:24px;padding:12px 8px;border-top:1px solid #e6d9b8;text-align:center;font-size:13px;color:#6b5a45;display:flex;gap:14px;justify-content:center;flex-wrap:wrap"><a href="#" onclick="event.preventDefault();secAtencionAbrir()">Servicio de atención al usuario</a><a href="#" onclick="event.preventDefault();verPolitica('privacidad')">Política de privacidad</a><a href="#" onclick="event.preventDefault();verPolitica('cookies')">Política de cookies</a></footer>`;
+  return `<footer id="pie-legal" style="position:fixed;left:0;right:0;bottom:0;z-index:55;background:#fbf8f1;border-top:1px solid #e6d9b8;padding:8px;text-align:center;font-size:13px;color:#6b5a45;display:flex;gap:14px;justify-content:center;flex-wrap:wrap"><a href="#" onclick="event.preventDefault();secAtencionAbrir()">Servicio de atención al usuario</a><a href="#" onclick="event.preventDefault();verPolitica('privacidad')">Política de privacidad</a><a href="#" onclick="event.preventDefault();verPolitica('cookies')">Política de cookies</a></footer>`;
 }
 function verPolitica(k){
   const t=k==='cookies'?'Política de cookies':'Política de privacidad';
@@ -2494,6 +2504,7 @@ function polAdminHtml(){
 function polSet(k,v){polBorr[k]=v;const e=$('pol-estado');if(e)e.textContent='Guardando…';clearTimeout(polT);polT=setTimeout(()=>{Promise.resolve(store.setCfg({...cfg,pol:{...polBorr}})).then(()=>{const x=$('pol-estado');if(x)x.textContent='Guardado automáticamente ✓'}).catch(()=>{const x=$('pol-estado');if(x)x.textContent='No se pudo guardar.'})},600)}
 document.addEventListener('DOMContentLoaded',()=>{
   document.body.insertAdjacentHTML('beforeend',pieLegalHtml());
+  document.body.style.paddingBottom='52px';
   firebase.firestore().collection('mensajes').onSnapshot(s=>{mensajesAt=s.docs.map(d=>({id:d.id,...d.data()}));if(me&&vista()==='admin')pintarAdmin()});
 });
 
@@ -2516,16 +2527,6 @@ function pintarPer(){
   <input type="search" id="per-busq" placeholder="Buscar por nombre o curso" value="${esc(perQ)}" oninput="perQ=this.value;$('per-lista').innerHTML=perListaHtml()" style="margin-bottom:10px">
   ${can('gestionar_usuarios')?cuentasHtml():''}<div id="per-lista">${perListaHtml()}</div></div>`;
 }
-function perVer(id){
-  const p=personas.find(x=>x.id===id);if(!p)return;
-  const priv=verPrivado();
-  const tutor=personas.find(x=>x.id===p.tutorId);
-  $('per-body').innerHTML=`<div class="card"><div class="fl" style="gap:6px;flex-wrap:wrap"><button class="b s" onclick="pintarPer()">Volver</button>${perEdit()?`<button class="b" onclick="perFicha('${id}')">Editar</button>`:''}</div>
-  <div class="fl" style="gap:12px;align-items:center;margin-top:10px">${p.foto?`<img src="${p.foto}" style="width:110px;height:110px;border-radius:10px;object-fit:cover">`:''}<div><h2 style="margin:0">${esc(p.nombre||'')} ${esc(p.apellidos||'')}</h2><small>${esc(p.curso||'')}</small></div></div>
-  <p style="margin-top:12px"><b>Correo:</b> ${esc(p.correo||'—')}<br><b>Teléfono:</b> ${esc(p.telefono||'—')}<br><b>Tutor:</b> ${esc(tutor?((tutor.nombre||'')+' '+(tutor.apellidos||'')).trim():'—')}</p>${perEdit()?`<div class="fl" style="gap:6px;flex-wrap:wrap"><button class="b s" onclick="perVerTarjeta('${id}')">Ver tarjeta de pase</button><button class="b s" onclick="perTarjetaPDF(['${id}'])">Descargar tarjeta (PDF)</button></div><div id="per-tarjeta" style="margin-top:8px"></div>`:''}
-  ${priv?`<h3 style="margin-top:14px">Datos privados</h3><p><b>DNI:</b> ${esc(p.dni||'—')}</p>${(p.padres||[]).map((q,i)=>`<p><b>Padre/madre ${i+1}:</b> ${esc((q.nombre||'')+' '+(q.apellidos||''))}<br>Teléfono: ${esc(q.telefono||'—')} · Correo: ${esc(q.correo||'—')}<br>Dirección: ${esc(q.direccion||'—')}</p>`).join('')}`:'<small style="color:#7b6a55">Los datos privados solo los ven administradores y profesores.</small>'}
-  </div>`;
-}
 function perFotoLeer(input){
   const f=input.files[0];if(!f)return;
   const rd=new FileReader();
@@ -2544,20 +2545,23 @@ function perFicha(id){
   <div class="fl" style="gap:12px;align-items:center;flex-wrap:wrap"><img id="per-foto-vista" src="${p.foto||''}" style="width:90px;height:90px;border-radius:10px;object-fit:cover;background:#eee"><input type="file" accept="image/*" onchange="perFotoLeer(this)"></div>
   <div class="fl" style="gap:6px;flex-wrap:wrap;margin-top:8px"><input id="pf-nom" placeholder="Nombre" value="${esc(p.nombre||'')}" style="flex:1;min-width:160px"><input id="pf-ape" placeholder="Apellidos" value="${esc(p.apellidos||'')}" style="flex:1;min-width:160px"></div>
   <div class="fl" style="gap:6px;flex-wrap:wrap"><input id="pf-cur" placeholder="Curso (ej. 1º ESO A)" value="${esc(p.curso||'')}" style="flex:1;min-width:160px"><input id="pf-cor" placeholder="Correo" value="${esc(p.correo||'')}" style="flex:1;min-width:160px"></div>
-  <div class="fl" style="gap:6px;flex-wrap:wrap"><input id="pf-tel" placeholder="Teléfono" value="${esc(p.telefono||'')}" style="flex:1;min-width:160px"><select id="pf-tutor" style="flex:1;min-width:160px"><option value="">— Tutor —</option>${personas.filter(x=>x.id!==id).map(x=>`<option value="${x.id}" ${x.id===p.tutorId?'selected':''}>${esc((x.apellidos||'')+', '+(x.nombre||''))}</option>`).join('')}</select></div>
+  <div class="fl" style="gap:6px;flex-wrap:wrap"><input id="pf-tel" placeholder="Teléfono" value="${esc(p.telefono||'')}" style="flex:1;min-width:160px"><label style="display:flex;gap:6px;align-items:center;flex:1;min-width:160px;margin:0;font-weight:400"><input type="checkbox" id="pf-telpriv" ${p.telefonoPrivado?'checked':''} style="width:auto"> Ocultar teléfono a otros usuarios</label><input id="pf-tutor" list="pf-tutores" placeholder="Escribe o elige el tutor" value="${esc(((personas.find(x=>x.id===p.tutorId)||{}).apellidos||'')+(personas.find(x=>x.id===p.tutorId)?', ':'')+((personas.find(x=>x.id===p.tutorId)||{}).nombre||''))}" style="flex:1;min-width:160px"><datalist id="pf-tutores">${personas.filter(x=>x.id!==id).map(x=>`<option value="${esc((x.apellidos||'')+', '+(x.nombre||''))}">`).join('')}</datalist></div>
   <label>Cuenta de la app (para dar el rol)</label><select id="pf-user"><option value="">— Sin cuenta —</option>${users.map(u=>`<option value="${u.id}" ${u.id===p.usuarioId?'selected':''}>${esc(u.nombre||u.usuario)}</option>`).join('')}</select>
   ${me?.admin?`<label>Rol de acceso</label><select id="pf-rol">${Object.entries(PER_ROLES).map(([k,t])=>`<option value="${k}" ${(users.find(u=>u.id===p.usuarioId)?.rol||'usuario')===k?'selected':''}>${t}</option>`).join('')}</select>`:''}
   <h3 style="margin:14px 0 4px;font-size:15px">Datos privados</h3>
   <input id="pf-dni" placeholder="DNI" value="${esc(p.dni||'')}">
   ${bloquePadre(1,pa)}${bloquePadre(2,pb)}
   <div class="fl" style="gap:6px;margin-top:12px;justify-content:flex-end"><button class="b s" onclick="${id?`perVer('${id}')`:'pintarPer()'}">Cancelar</button><button class="b" onclick="perGuardar('${id||''}')">Guardar</button></div></div>`;
+  if(!perEdit()){['pf-nom','pf-ape','pf-cur','pf-tutor','pf-user','pf-dni'].forEach(i=>{if($(i))$(i).disabled=true});if($('pf-rol'))$('pf-rol').disabled=true}
 }
 async function perGuardar(id){
+  const propia=!!id&&personas.find(x=>x.id===id)?.usuarioId===me?.id;
+  if(!perEdit()&&!propia){await dlg({title:'Sin permiso',msg:'Solo puedes cambiar tus datos de contacto.'});return}
   const nombre=$('pf-nom').value.trim();
   if(!nombre)return dlg({title:'Falta el nombre',msg:'Escribe el nombre de la persona.',ok:'Vale'});
   const padre=k=>({nombre:$('pf-p'+k+'-nom').value.trim(),apellidos:$('pf-p'+k+'-ape').value.trim(),telefono:$('pf-p'+k+'-tel').value.trim(),correo:$('pf-p'+k+'-cor').value.trim(),direccion:$('pf-p'+k+'-dir').value.trim()});
   const anterior=id?personas.find(x=>x.id===id):{};
-  const datos={nombre,apellidos:$('pf-ape').value.trim(),curso:$('pf-cur').value.trim(),correo:$('pf-cor').value.trim(),telefono:$('pf-tel').value.trim(),tutorId:$('pf-tutor').value||'',usuarioId:$('pf-user').value||'',dni:$('pf-dni').value.trim(),padres:[padre(1),padre(2)],foto:perFotoTmp!==null?perFotoTmp:(anterior.foto||''),actualizado:Date.now()};
+  const datos={nombre,apellidos:$('pf-ape').value.trim(),curso:$('pf-cur').value.trim(),correo:$('pf-cor').value.trim(),telefono:$('pf-tel').value.trim(),tutorId:(personas.find(x=>((x.apellidos||'')+', '+(x.nombre||'')).trim()===$('pf-tutor').value.trim())||{}).id||'',usuarioId:$('pf-user').value||'',dni:$('pf-dni').value.trim(),telefonoPrivado:!!$('pf-telpriv')?.checked,padres:[padre(1),padre(2)],foto:perFotoTmp!==null?perFotoTmp:(anterior.foto||''),actualizado:Date.now()};
   try{
     let pid=id;
     if(id)await firebase.firestore().collection('personas').doc(id).set(datos);
@@ -2610,10 +2614,10 @@ async function perTarjetaCanvas(p){
   const vals=secConAuto(d,{},{nombre:((p.nombre||'')+' '+(p.apellidos||'')).trim(),curso:p.curso||''});
   return secComponerScan(d,vals,{},false,true);
 }
-async function perVerTarjeta(id){
+async function perVerTarjeta(id,silencioso){
   const p=personas.find(x=>x.id===id);if(!p)return;
   const c=await perTarjetaCanvas(p);
-  if(!c)return dlg({title:'Falta la plantilla',msg:'Elige primero la plantilla de la tarjeta, arriba en Personas.',ok:'Vale'});
+  if(!c){if(!silencioso)dlg({title:'Falta la plantilla',msg:'Elige primero la plantilla de la tarjeta, arriba en Personas.',ok:'Vale'});return}
   $('per-tarjeta').innerHTML=`<img src="${c.toDataURL('image/jpeg',0.9)}" style="max-width:100%;border-radius:8px">`;
 }
 async function perTarjetaPDF(ids){
@@ -2638,6 +2642,78 @@ async function perTarjetaPDF(ids){
     }
   }
   pdf.save(ids.length===1?'Tarjeta - '+lista[0].apellidos+' '+lista[0].nombre+'.pdf':'Tarjetas de pase.pdf');
+}
+
+// ===== Ficha única: datos de la persona + cuenta (según permisos) =====
+const copiarTxt=id=>{const t=$(id)?.textContent||'';if(navigator.clipboard)navigator.clipboard.writeText(t)};
+function cuentaHtml(cu,propia,admin){
+  const permisos=Object.keys(cu.permisos||{}).filter(k=>cu.permisos[k]).map(k=>(PERMS.find(x=>x[0]===k)||[k,k])[1]);
+  const contra=cu.authEmail?('cuenta de acceso creada'+(cu.passFecha?' · cambiada el '+esc(cu.passFecha):(cu.migradaFecha?' · creada el '+esc(cu.migradaFecha):''))):'sin cuenta de acceso en Firebase';
+  return `<p style="margin:0 0 8px"><b>Usuario de acceso:</b> ${esc(cu.usuario||'')}${cu.admin?' · administrador':''}<br><b>Rol:</b> ${esc(PER_ROLES[cu.admin?'administrador':(cu.rol||'usuario')]||'Usuario')}<br><b>Estado:</b> ${cu.activo===false?'Deshabilitada':'Activa'}<br><b>Contraseña:</b> ${contra}<br><b>Permisos:</b> ${permisos.length?esc(permisos.join(', ')):'ninguno'}<br><b>Código de acceso:</b> <span id="per-cod-estado">${admin?'cargando…':'pídelo al administrador si lo necesitas'}</span></p>
+  <div class="fl" style="gap:6px;flex-wrap:wrap">${admin?`<button class="b s" onclick="editUser('${cu.id}')">Editar permisos</button><button class="b s" onclick="perRestablecer('${cu.id}')">Restablecer contraseña</button>`:''}${propia?`<button class="b s" onclick="perPedirCodigo()">Pedir nuevo código</button>`:''}${(admin||propia)?`<button class="b s" onclick="perVerCodigo('${cu.id}')">Ver código</button>`:''}</div>`;
+}
+async function perCodigoEstado(cu){
+  try{
+    if(!secCodigos.length)await secCargarCodigos();
+    const c=secCodigos.find(x=>x.id===cu.id);
+    const el=$('per-cod-estado');if(!el)return;
+    el.innerHTML=c?`${esc(c.codigo)} · ${c.activo===false?'archivado':'activo'}`:'sin código';
+  }catch(e){const el=$('per-cod-estado');if(el)el.textContent='no disponible'}
+}
+async function perPedirCodigo(){
+  await firebase.firestore().collection('mensajes').add({nombre:me.nombre||me.usuario,contacto:me.correo||'',tipo:'Nuevo código de acceso',texto:'Solicita un código nuevo de Secretaría.',estado:'pendiente',fecha:new Date().toLocaleString('es-ES'),creado:Date.now()});
+  await dlg({title:'Solicitud enviada',msg:'El administrador la verá en Ajustes → Solicitudes.',ok:'Vale'});
+}
+async function perRestablecer(uid){
+  const u=users.find(x=>x.id===uid);if(!u)return;
+  if(!(await dlg({title:'Restablecer contraseña',msg:'Se creará una cuenta nueva con una contraseña temporal y la cuenta anterior dejará de servir. ¿Continuar?',ok:'Continuar',cancel:'Cancelar'})))return;
+  const base=(u.usuario||'').toLowerCase().replace(/[^a-z0-9._-]/g,'');
+  const usados=new Set(users.map(x=>x.authEmail).filter(Boolean));
+  let n=2,email=base+n+'@cuentas.albero.local';
+  while(usados.has(email)){n++;email=base+n+'@cuentas.albero.local'}
+  const A='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  const pass=Array.from(crypto.getRandomValues(new Uint32Array(10)),x=>A[x%A.length]).join('');
+  const appR=firebase.initializeApp(FIREBASE_CONFIG,'rest-'+Date.now());
+  let uidAuth;
+  try{const c=await appR.auth().createUserWithEmailAndPassword(email,pass);uidAuth=c.user.uid;await appR.auth().signOut()}
+  catch(e){await appR.delete();return dlg({title:'No se pudo crear la cuenta',msg:String(e.message||e.code),ok:'Vale'})}
+  await appR.delete();
+  await firebase.firestore().collection('usuarios').doc(uid).update({authUid:uidAuth,authEmail:email,passFecha:new Date().toLocaleString('es-ES')});
+  histLog('Contraseña','Contraseña restablecida (cuenta nueva) para '+(u.nombre||u.usuario));
+  ovHtml(`<h2>Contraseña temporal</h2><p>Envíala a la persona. Se muestra una sola vez.</p><p>Usuario: <b>${esc(email.split('@')[0])}</b></p><p>Contraseña: <code id="rt-pw">${esc(pass)}</code></p><div class="bar"><button class="b s" onclick="copiarTxt('rt-pw')">Copiar contraseña</button><button class="b" onclick="cerrarOv()">Cerrar</button></div>`);
+}
+
+// ===== Visibilidad: público (nombre, apellidos, curso, tutor, foto, correo, teléfono) y personal (DNI, padres) =====
+function perVer(id){
+  const p=personas.find(x=>x.id===id);if(!p)return;
+  const propia=!!me&&p.usuarioId===me.id;
+  const staff=perEdit()||can('gestionar_usuarios');
+  const personal=staff||propia||rolMio()==='profesor';
+  const verTelefono=!p.telefonoPrivado||staff||propia;
+  const tutor=personas.find(x=>x.id===p.tutorId);
+  const tutorTxt=tutor?((tutor.nombre||'')+' '+(tutor.apellidos||'')).trim():'—';
+  const cu=users.find(x=>x.id===p.usuarioId);
+  const edit=staff||propia;
+  $('per-body').innerHTML=`<div class="card">
+   <div class="fl" style="gap:6px;flex-wrap:wrap;justify-content:space-between"><button class="b s" onclick="pintarPer()">← Volver</button>${edit?`<button class="b" title="Editar" onclick="perFicha('${id}')">✏️ Editar</button>`:''}</div>
+   <div class="fl" style="gap:14px;align-items:center;margin-top:12px;flex-wrap:wrap">${p.foto?`<img src="${p.foto}" style="width:130px;height:130px;border-radius:12px;object-fit:cover">`:'<div style="width:130px;height:130px;border-radius:12px;background:#eee"></div>'}<div><h2 style="margin:0">${esc(p.nombre||'')} ${esc(p.apellidos||'')}</h2><small>${esc(p.curso||'')}</small><br><small>Tutor: ${esc(tutorTxt)}</small></div></div>
+   <p style="margin-top:12px"><b>Correo:</b> ${esc(p.correo||'—')}<br><b>Teléfono:</b> ${verTelefono?esc(p.telefono||'—'):'<i>oculto</i>'}</p>
+   ${personal?`<h3 style="margin-top:14px">Datos personales</h3><p><b>DNI:</b> ${esc(p.dni||'—')}</p>${(p.padres||[]).map((q,i)=>`<p><b>Padre/madre ${i+1}:</b> ${esc((q.nombre||'')+' '+(q.apellidos||''))}<br>Teléfono: ${esc(q.telefono||'—')} · Correo: ${esc(q.correo||'—')}<br>Dirección: ${esc(q.direccion||'—')}</p>`).join('')}`:''}
+   ${(can('gestionar_usuarios')||propia)&&cu?`<h3 style="margin-top:14px">Cuenta de acceso</h3>${cuentaHtml(cu,propia,can('gestionar_usuarios'))}`:''}
+   <div>${staff?`<div class="fl" style="gap:6px;flex-wrap:wrap"><button class="b s" onclick="perVerTarjeta('${id}')">Ver tarjeta de pase</button><button class="b s" onclick="perTarjetaPDF(['${id}'])">Descargar tarjeta (PDF)</button></div>`:''}<div id="per-tarjeta" style="margin-top:8px"></div></div>
+  </div>`;
+  perVerTarjeta(id,true);
+  if(can('gestionar_usuarios')&&cu)perCodigoEstado(cu);
+}
+
+async function perVerCodigo(uid){
+  const cu=users.find(x=>x.id===uid);
+  if(!me?.authEmail)return dlg({title:'Sin cuenta de acceso',msg:'Tu cuenta todavía no tiene acceso con Firebase. Pide al administrador que la cree.',ok:'Vale'});
+  const pw=await dlg({title:'Confirma tu contraseña',msg:'Escribe tu contraseña para ver el código.',input:{type:'password',placeholder:'Contraseña'},ok:'Ver código',cancel:'Cancelar'});
+  if(!pw)return;
+  const j=await secLlamar({accion:'verCodigo',usuarioId:uid,email:me.authEmail,password:pw});
+  if(!j||!j.ok)return dlg({title:'No se puede mostrar',msg:(j&&j.error)||'No se pudo comprobar.',ok:'Vale'});
+  ovHtml(`<h2>Código de acceso</h2><p>Código de ${esc(cu?.nombre||cu?.usuario||'')}: <code style="font-size:18px;letter-spacing:2px">${esc(j.codigo)}</code></p><div class="bar"><button class="b s" onclick="cerrarOv()">Cerrar</button></div>`);
 }
 
 function secRellenar1(id){
