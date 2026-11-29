@@ -744,6 +744,7 @@ function abrirEnlace(){
   if(sharedMode||!sharedId)return;
   const l=todasListas.find(x=>x.id===sharedId&&enlacesDe(x).some(e=>e.tok===sharedTok));
   if(!l)return;
+  if(!firebase.auth().currentUser&&FIREBASE_CONFIG.apiKey){firebase.auth().signInAnonymously().catch(()=>{})}
   sharedMode=enlacesDe(l).find(e=>e.tok===sharedTok).modo;cur=l.id;
   $('login').classList.add('hide');$('app').classList.remove('hide');$('who').textContent='Enlace compartido';
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!=='detail'));
@@ -1615,7 +1616,7 @@ function fMarcarVisto(id){const f=fForms.find(x=>x.id===id);if(!f||!me)return;co
 const fPuedeEditar=f=>!!me&&(fEsCreador(f)||!!me.admin||me.id==='admin');
 const fFiltrable=p=>['opcion','curso','escala'].includes(p.tipo);
 const fOpts=p=>p.tipo==='curso'?fCursos(p):p.tipo==='escala'?['1','2','3','4','5']:(p.opciones||[]);
-const PRIV_DEF={condiciones:[{id:'c1',texto:'He leído y acepto la política de privacidad del centro.',activa:true},{id:'c2',texto:'Entiendo que mis respuestas quedarán registradas.',activa:true}],consentimiento:'Acepto que el centro guarde mi nombre, correo y teléfono para gestionar mi cuenta y contactar conmigo. Solo los verá el personal autorizado y se conservan registrados.',privacidad:'Los datos que facilites se usarán solo para la gestión de este formulario en el IES Albero y únicamente podrán consultarlos las personas autorizadas del centro. Si el formulario te pide tu correo o tu teléfono, se guardan junto con tus respuestas y se conservan registrados.'};
+const PRIV_DEF={condiciones:[{id:'c1',texto:'He leído y acepto la política de privacidad del centro.',activa:true},{id:'c2',texto:'Entiendo que mis respuestas quedarán registradas.',activa:true}],consentimiento:'Acepto que el centro guarde mi nombre, correo y teléfono para gestionar mi cuenta y contactar conmigo. Solo los verá el personal autorizado y se conservan registrados.',privacidad:'Responsable: Departamento de Tecnología del IES Albero. Los datos que facilites se usarán solo para la gestión de este formulario y solo los verá el personal autorizado del centro. Puedes pedir acceso, rectificación o supresión escribiendo al centro.'};
 const privDe=()=>{const s=window.FORM_PUBLICO?(fPub.cfg||{}):cfg;const p=s.priv||{};return{condiciones:Array.isArray(p.condiciones)?p.condiciones:PRIV_DEF.condiciones,privacidad:typeof p.privacidad==='string'?p.privacidad:PRIV_DEF.privacidad,consentimiento:typeof p.consentimiento==='string'?p.consentimiento:PRIV_DEF.consentimiento}};
 const fInicioDef=()=>({intro:'',humano:true,...privDe()});
 const fCursoNiveles=et=>et==='Bachillerato'?['1º','2º']:et==='ESO'?['1º','2º','3º','4º']:[];
@@ -2451,9 +2452,47 @@ function secPreviaPrueba(id){
 
 // ===== Atención al usuario, políticas y pie de página =====
 const POL_DEF={
-  privacidad:'Escribe aquí la política de privacidad del centro.',
-  cookies:'Escribe aquí la política de cookies.',
-  atencion:'Si tienes algún problema con la aplicación, escribe aquí y el administrador te responderá lo antes posible.'
+  privacidad:`POLÍTICA DE PRIVACIDAD (borrador)
+
+1. Responsable del tratamiento
+El responsable es el Departamento de Tecnología del IES Albero (Alcalá de Guadaíra). Para cualquier cuestión sobre protección de datos puedes usar el apartado "Solicitar ayuda" de esta aplicación.
+
+2. Finalidad
+Los datos se tratan para gestionar la aplicación del taller: listados de alumnado, socios, horarios, formularios y sus respuestas, documentos de Secretaría, fichas de personas, tarjetas de pase y atención a las solicitudes de ayuda.
+
+3. Base jurídica
+El tratamiento se basa en el cumplimiento de la función educativa del centro y, cuando se recoge un dato mediante un formulario o una casilla de aceptación, en el consentimiento que la persona otorga al enviarlo.
+
+4. Datos que se tratan
+Nombre y apellidos, curso, tutor, correo y teléfono, foto, DNI, datos de madres, padres o tutores legales (nombre, teléfono, correo y dirección), y datos de acceso a la aplicación (nombre de usuario y contraseña cifrada). No se tratan datos de salud en esta aplicación.
+
+5. Destinatarios
+Solo el personal autorizado del centro puede acceder a los datos, según su función. Los servicios tecnológicos que sostienen la aplicación (Google, para la base de datos, la autenticación y la hoja de cálculo de códigos; GitHub, para el alojamiento) tratan datos por cuenta del centro. Pueden darse transferencias internacionales amparadas por las garantías de la Unión Europea.
+
+6. Plazo de conservación
+Los datos se conservan mientras dure la relación con el centro y el tiempo que exijan las obligaciones legales. Las cuentas dadas de baja y los datos que ya no sean necesarios se eliminan.
+
+7. Derechos
+Puedes pedir acceso, rectificación, supresión, limitación del tratamiento, oposición y portabilidad de tus datos escribiendo al centro. Si consideras que no se atiende bien tu solicitud, puedes presentar una reclamación ante la Agencia Española de Protección de Datos (www.aepd.es).
+
+8. Menores de edad
+Si la persona titular de los datos es menor de 14 años, el consentimiento lo dan sus padres, madres o tutores legales.
+
+9. Seguridad
+Las contraseñas se guardan cifradas y no pueden ser leídas por nadie. El acceso a los datos está limitado según el rol de cada persona.
+
+10. Cambios
+Esta política puede actualizarse. La versión vigente es la que aparece en la aplicación.`,
+  cookies:`POLÍTICA DE COOKIES (borrador)
+
+Esta aplicación no utiliza cookies publicitarias ni de seguimiento.
+
+Sí guarda datos en el propio navegador (almacenamiento local y de sesión) para mantener la sesión iniciada, recordar la configuración y que la aplicación funcione. Firebase Authentication también guarda en el navegador la información de la sesión. Estos datos se usan solo para el funcionamiento de la aplicación.
+
+Se cargan algunas librerías y tipografías desde servicios externos (Google y cdnjs). Esos servicios pueden recibir la dirección IP del navegador al cargarlas.
+
+Puedes borrar estos datos desde la configuración de tu navegador. Al hacerlo, es posible que tengas que volver a iniciar sesión.`,
+  atencion:`Si tienes algún problema con la aplicación (acceso, contraseña, un dato, una propuesta...), pulsa "Solicitar ayuda". Escribe tu nombre y tu contacto y el administrador te responderá lo antes posible.`
 };
 const polDe=k=>(cfg.pol&&typeof cfg.pol[k]==='string'&&cfg.pol[k].trim())?cfg.pol[k]:POL_DEF[k];
 let mensajesAt=[];
