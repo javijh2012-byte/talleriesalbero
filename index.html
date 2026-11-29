@@ -2562,7 +2562,7 @@ function perFicha(id){
     <div class="fl" style="gap:6px;flex-wrap:wrap"><input id="pf-p${k}-tel" placeholder="Teléfono" value="${esc(q.telefono||'')}" style="flex:1;min-width:140px"><input id="pf-p${k}-cor" placeholder="Correo" value="${esc(q.correo||'')}" style="flex:1;min-width:140px"></div>
     <input id="pf-p${k}-dir" placeholder="Dirección" value="${esc(q.direccion||'')}"></div>`;
   $('per-body').innerHTML=`<div class="card"><h2 style="margin-top:0">${id?'Editar persona':'Nueva persona'}</h2>
-  <div class="fl" style="gap:12px;align-items:center;flex-wrap:wrap"><img id="per-foto-vista" src="${p.foto||''}" style="width:90px;height:90px;border-radius:10px;object-fit:cover;background:#eee"><label class="b s" style="cursor:pointer">📷 Hacer foto<input type="file" accept="image/*" capture="environment" onchange="perFotoLeer(this)" style="display:none"></label><label class="b s" style="cursor:pointer">🖼️ Elegir archivo<input type="file" accept="image/*" onchange="perFotoLeer(this)" style="display:none"></label></div>
+  <div class="fl" style="gap:12px;align-items:center;flex-wrap:wrap"><img id="per-foto-vista" src="${p.foto||''}" style="width:90px;height:90px;border-radius:10px;object-fit:cover;background:#eee"><button class="b s" type="button" onclick="perCamara()">📷 Hacer foto</button><label class="b s" style="cursor:pointer">🖼️ Elegir archivo<input type="file" accept="image/*" onchange="perFotoLeer(this)" style="display:none"></label></div>
   <div class="fl" style="gap:6px;flex-wrap:wrap;margin-top:8px"><input id="pf-nom" placeholder="Nombre" value="${esc(p.nombre||'')}" style="flex:1;min-width:160px"><input id="pf-ape" placeholder="Apellidos" value="${esc(p.apellidos||'')}" style="flex:1;min-width:160px"></div>
   <div class="fl" style="gap:6px;flex-wrap:wrap"><input id="pf-cur" placeholder="Curso (ej. 1º ESO A)" value="${esc(p.curso||'')}" style="flex:1;min-width:160px"><input id="pf-enc" placeholder="Encargado de (ej. impresión 3D, organización, madera)" value="${esc(p.encargado||'')}" style="flex:1;min-width:160px"><input id="pf-cor" placeholder="Correo" value="${esc(p.correo||'')}" style="flex:1;min-width:160px"></div>
   <div class="fl" style="gap:6px;flex-wrap:wrap"><input id="pf-tel" placeholder="Teléfono" value="${esc(p.telefono||'')}" style="flex:1;min-width:160px"><label style="display:flex;gap:6px;align-items:center;flex:1;min-width:160px;margin:0;font-weight:400"><input type="checkbox" id="pf-telpriv" ${p.telefonoPrivado?'checked':''} style="width:auto"> Ocultar teléfono a otros usuarios</label><input id="pf-tutor" readonly onclick="tutorPicker()" style="cursor:pointer" list="pf-tutores" placeholder="Escribe o elige el tutor" value="${esc(((personas.find(x=>x.id===p.tutorId)||{}).apellidos||'')+(personas.find(x=>x.id===p.tutorId)?', ':'')+((personas.find(x=>x.id===p.tutorId)||{}).nombre||''))}" style="flex:1;min-width:160px"><datalist id="pf-tutores">${personas.filter(x=>x.id!==id).map(x=>`<option value="${esc((x.apellidos||'')+', '+(x.nombre||''))}">`).join('')}</datalist></div>
@@ -3064,6 +3064,32 @@ async function sincronizarPersonaDeCuenta(uid,datos){
   if(datos.telefono!==undefined)upd.telefono=datos.telefono;
   if(datos.correo!==undefined)upd.correo=datos.correo;
   if(Object.keys(upd).length)await firebase.firestore().collection('personas').doc(p.id).update(upd).catch(()=>{});
+}
+
+// ===== Hacer foto con la cámara (ordenador o móvil) y luego recortar =====
+let rcStream=null;
+async function perCamara(){
+  ovHtml(`<h2>Hacer foto</h2>
+    <video id="cam-v" autoplay playsinline muted style="width:100%;max-height:50vh;background:#000;border-radius:10px"></video>
+    <div class="bar"><button class="b s" onclick="perCamaraCerrar()">Cancelar</button><button class="b" onclick="perCamaraCapturar()">Hacer foto</button></div>`);
+  try{
+    rcStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+    const v=$('cam-v');if(v)v.srcObject=rcStream;
+  }catch(e){
+    perCamaraCerrar();
+    dlg({title:'No se puede usar la cámara',msg:'Comprueba que has dado permiso a la cámara en el navegador. También puedes elegir un archivo.',ok:'Vale'});
+  }
+}
+function perCamaraCapturar(){
+  const v=$('cam-v');if(!v||!v.videoWidth)return;
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+  c.getContext('2d').drawImage(v,0,0);
+  perCamaraCerrar(false);
+  const im=new Image();im.onload=()=>perRecortar(im);im.src=c.toDataURL('image/jpeg',0.92);
+}
+function perCamaraCerrar(cerrarVentana=true){
+  if(rcStream){rcStream.getTracks().forEach(t=>t.stop());rcStream=null}
+  if(cerrarVentana)cerrarOv();
 }
 
 function secRellenar1(id){
