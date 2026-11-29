@@ -2589,10 +2589,6 @@ function histCodigo(d,j){
   else if(d.accion==='cambiar')t='Datos del código modificados: '+(d.nombre||c?.nombre||'');
   if(t)histLog('Código de acceso',t);
 }
-function histHtml(){
-  const L=historialDatos.slice(0,300);
-  return L.length?L.map(h=>`<div style="padding:6px 0;border-bottom:1px solid #eee;font-size:13px"><b>${esc(h.tipo)}</b> · ${esc(h.texto)}<br><small>${esc(h.por||'')} · ${esc(h.fecha||'')}</small></div>`).join(''):'<small style="color:#7b6a55">Todavía no hay movimientos.</small>';
-}
 function cuentasHtml(){
   return `<div class="card" style="margin-top:10px"><div class="fl" style="justify-content:space-between;gap:6px;flex-wrap:wrap"><b>Cuentas de la app</b><button class="b" onclick="editUser()">Nueva cuenta</button></div><small style="color:#6b5a45">Crea, edita, habilita o deshabilita cuentas y sus permisos.</small>${users.slice().sort((a,b)=>(a.usuario||'').localeCompare(b.usuario||'')).map(u=>`<div class="item" onclick="editUser('${u.id}')"><div><b>${esc(u.nombre||u.usuario)}</b><br><small>${esc(u.usuario)}${u.admin?' · administrador':''}${u.activo===false?(u.pendiente?' · pendiente':' · deshabilitado'):''}</small></div><span>›</span></div>`).join('')}</div>`;
 }
@@ -3103,6 +3099,20 @@ Contraseña temporal: ${temp}
 Al entrar, la app te pedirá que la cambies por una tuya.
 
 Un cordial saludo.`});
+}
+
+// Historial: movimientos y cuentas, más las conversaciones
+function histHtml(){
+  hilosSuscribir();
+  const L=historialDatos.slice(0,300);
+  const H=(hilos||[]).slice(0,200);
+  const bloqueMov=L.length?L.map(h=>`<div style="padding:6px 0;border-bottom:1px solid #eee;font-size:13px"><b>${esc(h.tipo)}</b> · ${esc(h.texto)}<br><small>${esc(h.por||'')} · ${esc(h.fecha||'')}</small></div>`).join(''):'<small style="color:#7b6a55">Todavía no hay movimientos.</small>';
+  const bloqueConv=H.length?H.map(h=>`<div class="item" style="cursor:pointer" onclick="histAbrirConv('${h.id}')"><div><b>${esc(hiloNombre(h))}</b><br><small>${esc(h.tipo||'')} · ${esc(h.fecha||'')} · ${h.estado==='cerrado'?'cerrada':'abierta'}</small></div><span>›</span></div>`).join(''):'<small style="color:#7b6a55">No hay conversaciones todavía.</small>';
+  return `<b style="display:block;margin:4px 0 6px">Movimientos y cuentas</b>${bloqueMov}<b style="display:block;margin:14px 0 6px">Conversaciones</b>${bloqueConv}`;
+}
+function histAbrirConv(id){
+  go('chat');
+  setTimeout(()=>hiloAbrir(id),250);
 }
 
 function secRellenar1(id){
