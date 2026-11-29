@@ -330,8 +330,8 @@ main.wide{max-width:1100px}
   <h2>He olvidado mi contraseña</h2>
   <p style="margin:0;color:#6b5a45;font-size:14px">Escribe tu nombre completo, tu correo y tu teléfono. El administrador recibirá la solicitud y te enviará un enlace temporal para crear una contraseña nueva. Estos datos quedan guardados.</p>
   <label>Nombre completo</label><input id="r-nom" autocomplete="off">
-  <label>Correo</label><input id="r-cor" type="email" autocapitalize="off" autocomplete="off">
-  <label>Teléfono</label><input id="r-tel" type="tel" autocomplete="off" placeholder="600123456">
+  <label>Correo (si lo tienes)</label><input id="r-cor" type="email" autocapitalize="off" autocomplete="off">
+  <label>Teléfono (si lo tienes)</label><input id="r-tel" type="tel" autocomplete="off" placeholder="600123456">
   <label class="ck" style="align-items:flex-start;font-size:13px"><input type="checkbox" id="r-ok" style="width:22px;flex-shrink:0;padding:0"> <span id="r-ok-txt">Acepto que el centro guarde mi nombre, correo y teléfono para gestionar mi cuenta y contactar conmigo. Solo los verá el personal autorizado y se conservan registrados.</span></label>
   <div class="bar"><button class="b s" onclick="$('rmodal').classList.add('hide')">Cancelar</button><button class="b" onclick="enviarRecuperar()">Enviar</button></div>
 </div></div>
@@ -843,7 +843,7 @@ gs.sub('usuarios',(a,fc)=>{
     gs.set('usuarios','admin',{usuario:'admin',nombre:'Administrador',salt:'d8bf1f0ffb1f86f51ff6bf25b79abcda',hash:'de27e1179fca700baca80e80c621c1b1ac8504c138cd7e08e7b209f568f151ee',admin:true,activo:true,permisos:{}}).catch(dbFail);
   }
   if(me){const u=a.find(x=>x.id===me.id);if(!u||u.activo===false)salir();else{me=u;refrescar()}}
-  else{const id=sessionStorage.getItem('albero_sess')||localStorage.getItem('albero_sess_l'),u=id&&a.find(x=>x.id===id);if(u&&u.activo!==false)abrirSesion(u)}
+  else{const id=sessionStorage.getItem('albero_sess')||localStorage.getItem('albero_sess_l'),u=id&&a.find(x=>x.id===id);if(u&&u.activo!==false){abrirSesion(u);if(u.debeCambiarPass)setTimeout(()=>dlg({title:'Cambia tu contraseña',msg:'Te han dado una contraseña temporal. Cámbiala ahora por una tuya.',ok:'Cambiar'}).then(()=>perCambiarPass()),800)}}
 },true);
 gs.sub('preguntas',a=>{preguntas=a.sort((x,y)=>(x.orden||0)-(y.orden||0));if(me&&vista()==='e-edit')pintarPreg()});
 gs.sub('respuestas',a=>{respuestas=a.sort((x,y)=>(y.creado||0)-(x.creado||0));if(me&&vista()==='e-resp')pintarResp()});
@@ -997,13 +997,13 @@ const normTel=x=>String(x||'').replace(/[\s.\-()]/g,'');
 const telValido=x=>/^\+?[0-9]{9,15}$/.test(x);
 async function enviarRecuperar(){
   const nombre=$('r-nom').value.trim(),correo=$('r-cor').value.trim().toLowerCase(),telefono=normTel($('r-tel').value);
-  if(!nombre||!correo||!telefono){await dlg({title:'Faltan datos',msg:'Escribe tu nombre completo, tu correo y tu teléfono.'});return}
-  if(!telValido(telefono)){await dlg({title:'Teléfono no válido',msg:'Escribe solo números (9 a 15 cifras).'});return}
+  if(!nombre||(!correo&&!telefono)){await dlg({title:'Faltan datos',msg:'Escribe tu nombre completo y al menos tu correo o tu teléfono.'});return}
+  if(telefono&&!telValido(telefono)){await dlg({title:'Teléfono no válido',msg:'Escribe solo números (9 a 15 cifras).'});return}
   if(!$('r-ok').checked){await dlg({title:'Falta tu aceptación',msg:'Marca la casilla de privacidad para continuar.'});return}
   $('rmodal').classList.add('hide');
   try{await gs.add('solicitudes',{tipo:'clave',nombre,correo,telefono,estado:'pendiente',fecha:new Date().toLocaleString('es-ES'),creado:Date.now()})}
   catch(e){dbFail(e);await dlg({title:'No se pudo enviar',msg:String(e.code||e)});return}
-  await dlg({title:'Solicitud enviada',msg:'El administrador la recibirá y te enviará un enlace temporal para crear una contraseña nueva.'});
+  await dlg({title:'Solicitud enviada',msg:'El administrador la recibirá y te enviará una contraseña temporal. Al entrar tendrás que cambiarla.'});
 }
 function abrirRegistro(){['rg-nom','rg-user','rg-pass','rg-cor','rg-tel'].forEach(i=>$(i).value='');$('rg-ok').checked=false;$('rg-ok-txt').textContent=privDe().consentimiento;$('regmodal').classList.remove('hide')}
 async function enviarRegistro(){
@@ -1054,36 +1054,11 @@ function resolverSol(id){
   <p style="margin:0 0 8px"><b>${esc(s.nombre)}</b><br>Correo: ${esc(s.correo)}<br>Teléfono: ${esc(s.telefono||'—')}<br><small>${esc(s.fecha||'')}</small></p>
   <label>Cuenta a la que dar acceso</label>
   <select id="sol-user">${lista.map(u=>`<option value="${esc(u.id)}">${coincide(u)?'✔ ':''}${esc(u.usuario||u.id)} · ${esc(u.nombre||'')} · ${esc(u.correo||'sin correo')} · ${esc(u.telefono||'sin teléfono')}</option>`).join('')}</select>
-  <small>Comprueba que los datos de la persona coinciden con los de la cuenta (✔ = coincide correo o teléfono). El enlace sirve una sola vez y caduca en 24 horas: envíalo solo a esa persona.</small>
+  <small>Comprueba que los datos de la persona coinciden con los de la cuenta (✔ = coincide correo o teléfono). Se creará una contraseña temporal que se muestra una sola vez: envíasela solo a esa persona.</small>
   <div class="bar"><button class="b s" onclick="cerrarOv()">Cerrar</button><button class="b s" onclick="cerrarSol('${id}')">Marcar resuelta</button></div>
-  <div class="bar"><button class="b" onclick="generarEnlace('${id}')">Generar enlace temporal</button></div>`);
+  <div class="bar"><button class="b" onclick="generarEnlace('${id}')">Generar contraseña temporal</button></div>`);
 }
 async function cerrarSol(id){try{await gs.upd('solicitudes',id,{estado:'hecha',gestionadoPor:me.id})}catch(e){dbFail(e);return}cerrarOv()}
-async function generarEnlace(id){
-  const s=solicitudes.find(x=>x.id===id),u=users.find(x=>x.id===($('sol-user')||{}).value);if(!s||!u)return;
-  const token=toHex(crypto.getRandomValues(new Uint8Array(16)));
-  try{await gs.upd('solicitudes',id,{estado:'enlace',token,usuarioId:u.id,expira:Date.now()+86400000,gestionadoPor:me.id,enlaceFecha:new Date().toLocaleString('es-ES')})}
-  catch(e){dbFail(e);await dlg({title:'No se pudo generar',msg:String(e.code||e)});return}
-  const url=location.origin+location.pathname+'?r='+token;
-  histLog('Contraseña','Enlace de restablecimiento para '+s.nombre+' (cuenta '+(u.usuario||u.id)+')');
-  mensajeEnvio({titulo:'Enlace temporal',texto:`Hola ${s.nombre},
-
-Soy ${me?.nombre||me?.usuario||'el administrador'}.
-
-Has solicitado restablecer tu contraseña en el software de gestión del taller del IES Albero.
-
-Usuario: ${u.usuario||u.id}
-Nombre y apellidos: ${s.nombre}
-Correo: ${s.correo||'—'}
-
-Enlace para crear una contraseña nueva (válido 24 horas y solo se puede utilizar una vez):
-${url}
-
-Un cordial saludo.
-
-Cualquier problema, contacta con el servicio de atención al usuario desde la página de inicio.`,telefono:s.telefono,correo:s.correo,asunto:'Nueva contraseña - Taller IES Albero'});
-}
-/* Página pública del enlace temporal (?r=...) */
 let _rec=null;
 async function iniciarRecuperar(){
   $('login').classList.add('hide');$('app').classList.add('hide');$('pubform').classList.remove('hide');
@@ -2741,7 +2716,7 @@ async function perCambiarPassGuardar(){
     const fu=firebase.auth().currentUser;
     await fu.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(me.authEmail,claveFb(a)));
     await fu.updatePassword(claveFb(n));
-    await firebase.firestore().collection('usuarios').doc(me.id).update({passFecha:new Date().toLocaleString('es-ES')});
+    await firebase.firestore().collection('usuarios').doc(me.id).update({passFecha:new Date().toLocaleString('es-ES'),debeCambiarPass:false});
     histLog('Contraseña','Cambió su contraseña: '+(me.nombre||me.usuario));
     cerrarOv();
     dlg({title:'Contraseña cambiada',msg:'La próxima vez entra con la nueva.',ok:'Vale'});
@@ -3090,6 +3065,44 @@ function perCamaraCapturar(){
 function perCamaraCerrar(cerrarVentana=true){
   if(rcStream){rcStream.getTracks().forEach(t=>t.stop());rcStream=null}
   if(cerrarVentana)cerrarOv();
+}
+
+// Contraseña temporal desde una solicitud de «He olvidado mi contraseña»
+async function generarEnlace(id){
+  const s=solicitudes.find(x=>x.id===id),u=users.find(x=>x.id===($('sol-user')||{}).value);if(!s||!u)return;
+  const pw=await dlg({title:'Confirma tu contraseña',msg:'Escribe tu contraseña de administrador para crear la contraseña temporal de '+(s.nombre||'')+'.',input:{type:'password',placeholder:'Tu contraseña'},ok:'Continuar',cancel:'Cancelar'});
+  if(!pw)return;
+  try{await firebase.auth().currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(me.authEmail,claveFb(pw)))}
+  catch(e){return dlg({title:'Contraseña incorrecta',msg:'No se ha creado nada.',ok:'Vale'})}
+  const base=(u.usuario||'').toLowerCase().replace(/[^a-z0-9._-]/g,'');
+  const usados=new Set(users.map(x=>x.authEmail).filter(Boolean));
+  let n=2,email=base+n+'@cuentas.albero.local';
+  while(usados.has(email)){n++;email=base+n+'@cuentas.albero.local'}
+  const A='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  const temp=Array.from(crypto.getRandomValues(new Uint32Array(10)),x=>A[x%A.length]).join('');
+  const appR=firebase.initializeApp(FIREBASE_CONFIG,'temp-'+Date.now());
+  let uidAuth;
+  try{const c=await appR.auth().createUserWithEmailAndPassword(email,temp);uidAuth=c.user.uid;await appR.auth().signOut()}
+  catch(e){await appR.delete();return dlg({title:'No se pudo crear',msg:String(e.message||e.code),ok:'Vale'})}
+  await appR.delete();
+  try{
+    await firebase.firestore().collection('usuarios').doc(u.id).update({authUid:uidAuth,authEmail:email,passFecha:new Date().toLocaleString('es-ES'),debeCambiarPass:true});
+    await gs.upd('solicitudes',id,{estado:'hecha',gestionadoPor:me.id,usuarioId:u.id});
+  }catch(e){dbFail(e);return}
+  histLog('Contraseña','Contraseña temporal creada para '+(s.nombre||'')+' (cuenta '+(u.usuario||u.id)+')');
+  cerrarOv();
+  mensajeEnvio({titulo:'Contraseña temporal',texto:`Hola ${s.nombre},
+
+Soy ${me?.nombre||me?.usuario||'el administrador'}.
+
+Has solicitado restablecer tu contraseña de la aplicación del taller del IES Albero.
+
+Usuario: ${u.usuario||u.id}
+Contraseña temporal: ${temp}
+
+Al entrar, la app te pedirá que la cambies por una tuya.
+
+Un cordial saludo.`});
 }
 
 function secRellenar1(id){
