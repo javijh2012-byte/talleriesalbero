@@ -977,6 +977,7 @@ async function guardarUser(){
     try{cred=pass?await mkPass(pass):(old.hash?{salt:old.salt,hash:old.hash}:(old.pass?{pass:old.pass}:{}))}
     catch(er){await dlg({title:'No se pudo cifrar',msg:'Abre la app con https para poder guardar contraseñas.'});return}
   }
+  if(id)sincronizarPersonaDeCuenta(id,{telefono:$('u-tel').value.trim(),correo:$('u-correo').value.trim()});
   histLog('Cuenta',(id?'Modificada: ':'Nueva: ')+$('u-nombre').value.trim());gs.set('usuarios',id,{usuario:old.usuario||usuario,nombre:$('u-nombre').value.trim()||usuario,...cred,correo:$('u-correo').value.trim().toLowerCase(),telefono:$('u-tel').value.trim(),...(old.creado?{creado:old.creado}:{}),pendiente:!!old.pendiente&&!$('u-activo').checked,
     admin:id==='admin'?true:(self?!!old.admin:(me.admin?$('u-admin').checked:!!old.admin)),activo:id==='admin'?true:(self?old.activo!==false:$('u-activo').checked),permisos:self?(old.permisos||{}):permisos});
   const habil=!!old.pendiente&&$('u-activo').checked,tel=$('u-tel').value.trim(),nom=$('u-nombre').value.trim()||usuario,mail=$('u-correo').value.trim().toLowerCase();
@@ -1509,10 +1510,16 @@ function addAsigFila(a='',p=''){
   $('hm-asig').insertAdjacentHTML('beforeend',`<div class="arow" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input class="as-a" list="dl-asig" value="${esc(a)}" placeholder="Asignatura" autocomplete="off" style="flex:1;min-width:0"><input class="as-p" list="dl-prof" value="${esc(p)}" placeholder="Profesor" autocomplete="off" style="flex:1;min-width:0"><button class="b r" type="button" style="padding:6px 10px" onclick="this.parentNode.remove()">✕</button></div>`);
 }
 function leerAsig(){return[...document.querySelectorAll('#hm-asig .arow')].map(r=>({a:r.querySelector('.as-a').value.trim(),p:r.querySelector('.as-p').value.trim()})).filter(z=>z.a)}
+async function profesoresGuardarUsuario(nuevos){
+  const lista=[...new Set((nuevos||[]).map(x=>String(x||'').trim()).filter(Boolean))];
+  if(!lista.length||!me?.id)return;
+  me.profesores=[...new Set([...(me.profesores||[]),...lista])];
+  try{await firebase.firestore().collection('usuarios').doc(me.id).update({profesores:firebase.firestore.FieldValue.arrayUnion(...lista)})}catch(e){}
+}
 function rellenarDL(){
   const vals=arr=>[...new Set(arr)].filter(Boolean).sort((a,b)=>a.localeCompare(b,'es',{numeric:true,sensitivity:'base'}));
   const asigs=horarios.flatMap(y=>(y.asignaturas||[]).map(z=>z.a)).concat(horarios.flatMap(y=>Object.values(y.celdas||{}).map(z=>z.a)));
-  const profs=horarios.filter(y=>y.tipo==='profesor').map(y=>y.nombre).concat(horarios.flatMap(y=>(y.asignaturas||[]).map(z=>z.p)));
+  const profs=(me?.profesores||[]);
   $('dl-asig').innerHTML=vals(asigs).map(v=>`<option value="${esc(v)}">`).join('');
   $('dl-prof').innerHTML=vals(profs).map(v=>`<option value="${esc(v)}">`).join('');
 }
@@ -1533,6 +1540,7 @@ async function guardarHorario(){
   extra={...extra,usuarioId:$('hm-user').value||null};
   if(!nombre){await dlg({title:'Falta el nombre',msg:'Escribe el nombre del profesor.'});return}
   if(horarios.some(y=>y.id!==hEditId&&y.tipo===tipo&&(y.nombre||'').toLowerCase()===nombre.toLowerCase())){await dlg({title:'Ya existe',msg:'Ya hay un horario con ese nombre.'});return}
+  profesoresGuardarUsuario(tipo==='grupo'?(extra.asignaturas||[]).map(z=>z.p):[nombre]);
   $('hmodal').classList.add('hide');
   if(hEditId){gs.upd('horarios',hEditId,{nombre,...extra}).catch(dbFail);return}
   try{const r=await gs.add('horarios',{tipo,nombre,...extra,celdas:{},creado:Date.now()});hCur=r.id;go('h-ver')}catch(e){dbFail(e)}
@@ -2535,7 +2543,7 @@ function perListaHtml(){
 function pintarPer(){
   try{secSuscribir()}catch(e){}
   if(!me){$('per-body').innerHTML='<div class="card">Inicia sesión para ver las personas.</div>';return}
-  $('per-body').innerHTML=`<div class="card"><div class="fl" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><h2 style="margin:0;flex:1">Personas</h2>${perEdit()?`<button class="b s" onclick="perTarjetaPDF(personas.map(x=>x.id))">Descargar todas las tarjetas</button>`:''}${perEdit()?'<button class="b" onclick="perFicha()">＋ Nueva persona</button>':''}<button class="b s" onclick="go(\'home\')">Volver</button></div>
+  $('per-body').innerHTML=`<div class="card"><div class="fl" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><h2 style="margin:0;flex:1">Personas</h2>${can('gestionar_usuarios')?'<button class="b s" onclick="usuariosLista()">Usuarios</button>':''}${perEdit()?`<button class="b s" onclick="perTarjetaPDF(personas.map(x=>x.id))">Descargar todas las tarjetas</button>`:''}${perEdit()?'<button class="b" onclick="perFicha()">＋ Nueva persona</button>':''}<button class="b s" onclick="go(\'home\')">Volver</button></div>
   <input type="search" id="per-busq" placeholder="Buscar por nombre o curso" value="${esc(perQ)}" oninput="perQ=this.value;$('per-lista').innerHTML=perListaHtml()" style="margin-bottom:10px">
   <div id="per-lista">${perListaHtml()}</div></div>`;
 }
@@ -2563,7 +2571,7 @@ function perFicha(id){
   <h3 style="margin:14px 0 4px;font-size:15px">Datos privados</h3>
   <input id="pf-dni" placeholder="DNI" value="${esc(p.dni||'')}">
   ${bloquePadre(1,pa)}${bloquePadre(2,pb)}
-  ${(can('gestionar_usuarios')&&users.find(u=>u.id===p.usuarioId))?`<h3 style="margin:14px 0 4px;font-size:15px">Cuenta de acceso</h3>${cuentaHtml(users.find(u=>u.id===p.usuarioId),false,true)}`:(can('gestionar_usuarios')&&id?perBloqueCrear(p,id):'')}<div class="fl" style="gap:6px;margin-top:12px;justify-content:flex-end"><button class="b s" onclick="${id?`perVer('${id}')`:'pintarPer()'}">Cancelar</button><button class="b" onclick="perGuardar('${id||''}')">Guardar</button></div></div>`;
+  ${(can('gestionar_usuarios')&&users.find(u=>u.id===p.usuarioId))?`<h3 style="margin:14px 0 4px;font-size:15px">Cuenta de acceso</h3>${cuentaHtml(users.find(u=>u.id===p.usuarioId),false,true)}`:(can('gestionar_usuarios')&&id?perBloqueCrear(p,id):'')}<div class="fl" style="gap:6px;margin-top:12px;justify-content:flex-end"><button class="b s" onclick="${id?`perVer('${id}')`:'pintarPer()'}">Cancelar</button>${id&&perEdit()?`<button class="b r" onclick="perEliminar('${id}')">Eliminar persona</button>`:''}<button class="b" onclick="perGuardar('${id||''}')">Guardar</button></div></div>`;
   if(!perEdit()){['pf-nom','pf-ape','pf-cur','pf-enc','pf-tutor','pf-user','pf-dni'].forEach(i=>{if($(i))$(i).disabled=true});if($('pf-rol'))$('pf-rol').disabled=true}
   perRolCambio();
 }
@@ -2580,6 +2588,7 @@ async function perGuardar(id){
     if(id)await firebase.firestore().collection('personas').doc(id).set(datos);
     else{const r=await firebase.firestore().collection('personas').add({...datos,creado:Date.now()});pid=r.id}
     if(me?.admin&&datos.usuarioId&&$('pf-rol'))await firebase.firestore().collection('usuarios').doc(datos.usuarioId).update({rol:$('pf-rol').value});
+    if(datos.usuarioId)firebase.firestore().collection('usuarios').doc(datos.usuarioId).update({telefono:datos.telefono,correo:datos.correo}).catch(()=>{});
     histLog('Persona',(id?'Modificada: ':'Alta: ')+datos.nombre+' '+datos.apellidos);
     pintarPer();
     perVer(pid);
@@ -3031,6 +3040,30 @@ async function escribirAPersonaEnviar(){
   });
   cerrarOv();
   dlg({title:'Enviado',msg:'La persona lo verá en Ayuda y chats.',ok:'Vale'});
+}
+
+// ===== Eliminar personas, lista de usuarios y sincronización cuenta <-> ficha =====
+async function perEliminar(id){
+  const p=personas.find(x=>x.id===id);if(!p||!perEdit())return;
+  if(!await dlg({title:'Eliminar persona',msg:'Se borrará la ficha de '+(p.nombre||'')+' '+(p.apellidos||'')+'. La cuenta de acceso no se borra. ¿Seguro?',ok:'Eliminar',cancel:'Cancelar'}))return;
+  await firebase.firestore().collection('personas').doc(id).delete();
+  histLog('Persona','Eliminada: '+(p.nombre||'')+' '+(p.apellidos||''));
+  pintarPer();
+}
+function usuariosLista(){
+  const L=users.slice().sort((a,b)=>(a.usuario||'').localeCompare(b.usuario||''));
+  ovHtml(`<h2>Usuarios</h2>
+    <small>Pulsa un usuario para editarlo. Su teléfono y su correo se actualizan también en su ficha de Personas.</small>
+    <div style="max-height:60vh;overflow:auto;margin-top:8px">${L.map(u=>`<div class="item" style="cursor:pointer" onclick="cerrarOv();editUser('${u.id}')"><div><b>${esc(u.nombre||u.usuario)}</b><br><small>${esc(u.usuario||'')}${u.correo?' · '+esc(u.correo):''}${u.telefono?' · '+esc(u.telefono):''}${u.admin?' · administrador':''}${u.activo===false?' · deshabilitado':''}</small></div><span>›</span></div>`).join('')||'<p>No hay usuarios.</p>'}</div>
+    <div class="bar"><button class="b s" onclick="cerrarOv()">Cerrar</button></div>`);
+}
+async function sincronizarPersonaDeCuenta(uid,datos){
+  if(!uid)return;
+  const p=personas.find(x=>x.usuarioId===uid);if(!p)return;
+  const upd={};
+  if(datos.telefono!==undefined)upd.telefono=datos.telefono;
+  if(datos.correo!==undefined)upd.correo=datos.correo;
+  if(Object.keys(upd).length)await firebase.firestore().collection('personas').doc(p.id).update(upd).catch(()=>{});
 }
 
 function secRellenar1(id){
