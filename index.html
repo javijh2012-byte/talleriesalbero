@@ -101,7 +101,7 @@ main.wide{max-width:1100px}
 
 <div id="pubform" class="hide" style="max-width:720px;margin:0 auto;padding:18px"></div>
 <div id="login"><div class="card">
-<button class="b s" style="width:100%;margin-bottom:12px" onclick="secAbrirCodigo('')">Tengo un código de Secretaría</button><button class="b s" style="width:100%;margin-bottom:12px" onclick="ayudaSolicitar()">Solicitar ayuda</button>
+<button class="b s" style="width:100%;margin-bottom:12px" onclick="secAbrirCodigo('')">Tengo un código de Secretaría</button>
   <img id="logo0" alt="Logo" width="72" height="72" style="object-fit:contain">
   <h2 style="margin-top:8px">Gestión Taller</h2>
   <p style="margin:0 0 14px;color:#7b6a55">I.E.S. Albero</p>
@@ -1494,7 +1494,7 @@ function editHorario(id){
   $('hm-tit').textContent=id?'Editar horario':'Nuevo horario';
   $('hm-user').innerHTML='<option value="">— Ninguno —</option>'+users.filter(u=>!u.pendiente).map(u=>`<option value="${u.id}">${esc(u.nombre||u.usuario)}</option>`).join('');
   $('hm-user').value=x.usuarioId||'';$('hm-user-row').classList.remove('hide');
-  $('hm-tipo').value=x.tipo;$('hm-tipo').disabled=!!id;$('hm-nom').value=x.alumno||x.nombre||'';$('hm-curso').value=x.curso||'';
+  $('hm-tipo').value=x.tipo;$('hm-tipo').disabled=!!id;const pn=(x.nombre||'').split(' · ');$('hm-nom').value=x.alumno||pn[0]||x.nombre||'';$('hm-curso').value=x.curso||pn[1]||'';
   $('hm-asig').innerHTML='';(x.asignaturas||[]).forEach(z=>addAsigFila(z.a,z.p));
   rellenarDL();hmTipo();
   $('hm-del').classList.toggle('hide',!id);$('hmodal').classList.remove('hide');
@@ -1520,7 +1520,12 @@ async function guardarHorario(){
   if(!hEdit())return;
   const tipo=$('hm-tipo').value;let nombre=$('hm-nom').value.trim(),extra={};
   if(tipo==='grupo'){
-    const curso=$('hm-curso').value.trim(),asig=leerAsig();
+    const prev=(hEditId&&horarios.find(y=>y.id===hEditId))||{};
+    const pa=(prev.nombre||'').split(' · ');
+    let curso=$('hm-curso').value.trim(),asig=leerAsig();
+    if(!nombre)nombre=prev.alumno||pa[0]||'';
+    if(!curso)curso=prev.curso||pa[1]||'';
+    if(!asig.length)asig=prev.asignaturas||[];
     if(!nombre||!curso){await dlg({title:'Faltan datos',msg:'Escribe el nombre del alumno y el curso.'});return}
     if(!asig.length){await dlg({title:'Faltan asignaturas',msg:'Añade al menos una asignatura con su profesor.'});return}
     extra={alumno:nombre,curso,asignaturas:asig};nombre=`${nombre} · ${curso}`;
