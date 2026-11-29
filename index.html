@@ -447,6 +447,7 @@ async function entrar(){
   abrirSesion(x);
   if(!x.authEmail&&!x.hash)upgradePass(x,p).catch(()=>{});
   if(x.admin||x.id==='admin')migrarClaves();
+  if(x.authEmail)setTimeout(()=>location.reload(),300);
 }
 function abrirSesion(u){if(window.FORM_PUBLICO)return;me=u;$('pinerr').textContent='';$('lg-p').value='';$('login').classList.add('hide');$('app').classList.remove('hide');$('who').textContent=u.nombre||u.usuario;go('home')}
 function salir(){try{firebase.auth().signOut()}catch(er){}me=null;sessionStorage.removeItem('albero_sess');localStorage.removeItem('albero_sess_l');$('app').classList.add('hide');$('login').classList.remove('hide')}
@@ -517,7 +518,8 @@ async function guardarAjustes(){
   cerrarAjustes();
   store.setCfg(n);
 }
-store.subCfg(c=>{cfg={...DEF,...c};LOGO_SRC=cfg.logo||LOGO_DEFAULT;aplicarLogo();if(me)refrescar()});
+const authListo=(window.firebase&&FIREBASE_CONFIG.apiKey&&!window.FORM_PUBLICO)?new Promise(res=>{const un=firebase.auth().onAuthStateChanged(()=>{un();res()})}):Promise.resolve();
+authListo.then(()=>store.subCfg(c=>{cfg={...DEF,...c};LOGO_SRC=cfg.logo||LOGO_DEFAULT;aplicarLogo();if(me)refrescar()}));
 
 /* ---------- Crear ---------- */
 function fillLetters(){
@@ -637,7 +639,7 @@ function renderListas(){
   $('lists').innerHTML=shown.length?shown.map(l=>`<div class="item" onclick="abrir('${l.id}')"><img src="${LOGO_SRC}" alt="" style="width:40px;height:40px;object-fit:contain;flex-shrink:0;margin-right:10px"><div style="flex:1;min-width:0"><b>${esc(l.concepto)}</b><br><small>${esc(titulo(l))}</small><br><small style="color:#8a7a65">${l.fecha}${l.hora?' · '+l.hora:''}${l.visibilidad==='restringida'||l.visibilidad==='privada'?' · 🔒 Restringida':l.visibilidad==='compartida'?' · Privada':''}</small></div><span>›</span></div>`).join(''):'<p style="color:#7b6a55">Aún no hay listas. Crea la primera con “Nueva lista”.</p>';
   if(cur){const l=lists.find(x=>x.id===cur);if(l&&!$('v-detail').classList.contains('hide')&&!(document.activeElement&&['text','number'].includes(document.activeElement.type)&&document.activeElement.closest('#d-rows')))pintar(l,false)}
 }
-store.subLists(arr=>{todasListas=arr;renderListas()});
+authListo.then(()=>store.subLists(arr=>{todasListas=arr;renderListas()}));
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function abrir(id){cur=id;pintar(lists.find(x=>x.id===id),true);go('detail')}
 function celda(c,i,v){
@@ -2507,7 +2509,7 @@ function polSet(k,v){polBorr[k]=v;const e=$('pol-estado');if(e)e.textContent='Gu
 document.addEventListener('DOMContentLoaded',()=>{
   document.body.insertAdjacentHTML('beforeend',pieLegalHtml());
   document.body.style.paddingBottom='52px';
-  firebase.firestore().collection('mensajes').onSnapshot(s=>{mensajesAt=s.docs.map(d=>({id:d.id,...d.data()}));if(me&&vista()==='admin')pintarAdmin()});
+  authListo.then(()=>firebase.firestore().collection('mensajes').onSnapshot(s=>{mensajesAt=s.docs.map(d=>({id:d.id,...d.data()}));if(me&&vista()==='admin')pintarAdmin()}));
 });
 
 // ===== Personas: datos de cada persona, roles y datos privados =====
@@ -2548,12 +2550,12 @@ function perFicha(id){
   <div class="fl" style="gap:6px;flex-wrap:wrap;margin-top:8px"><input id="pf-nom" placeholder="Nombre" value="${esc(p.nombre||'')}" style="flex:1;min-width:160px"><input id="pf-ape" placeholder="Apellidos" value="${esc(p.apellidos||'')}" style="flex:1;min-width:160px"></div>
   <div class="fl" style="gap:6px;flex-wrap:wrap"><input id="pf-cur" placeholder="Curso (ej. 1º ESO A)" value="${esc(p.curso||'')}" style="flex:1;min-width:160px"><input id="pf-cor" placeholder="Correo" value="${esc(p.correo||'')}" style="flex:1;min-width:160px"></div>
   <div class="fl" style="gap:6px;flex-wrap:wrap"><input id="pf-tel" placeholder="Teléfono" value="${esc(p.telefono||'')}" style="flex:1;min-width:160px"><label style="display:flex;gap:6px;align-items:center;flex:1;min-width:160px;margin:0;font-weight:400"><input type="checkbox" id="pf-telpriv" ${p.telefonoPrivado?'checked':''} style="width:auto"> Ocultar teléfono a otros usuarios</label><input id="pf-tutor" readonly onclick="tutorPicker()" style="cursor:pointer" list="pf-tutores" placeholder="Escribe o elige el tutor" value="${esc(((personas.find(x=>x.id===p.tutorId)||{}).apellidos||'')+(personas.find(x=>x.id===p.tutorId)?', ':'')+((personas.find(x=>x.id===p.tutorId)||{}).nombre||''))}" style="flex:1;min-width:160px"><datalist id="pf-tutores">${personas.filter(x=>x.id!==id).map(x=>`<option value="${esc((x.apellidos||'')+', '+(x.nombre||''))}">`).join('')}</datalist></div>
-  <label>Cuenta de la app (para dar el rol)</label><select id="pf-user"><option value="">— Sin cuenta —</option>${users.map(u=>`<option value="${u.id}" ${u.id===p.usuarioId?'selected':''}>${esc(u.nombre||u.usuario)}</option>`).join('')}</select>
+  <label>Cuenta de la app (para dar el rol)</label><select id="pf-user" onchange="perAutorellenar()"><option value="">— Sin cuenta —</option>${users.map(u=>`<option value="${u.id}" ${u.id===p.usuarioId?'selected':''}>${esc(u.nombre||u.usuario)}</option>`).join('')}</select>
   ${me?.admin?`<label>Rol de acceso</label><select id="pf-rol">${Object.entries(PER_ROLES).map(([k,t])=>`<option value="${k}" ${(users.find(u=>u.id===p.usuarioId)?.rol||'usuario')===k?'selected':''}>${t}</option>`).join('')}</select>`:''}
   <h3 style="margin:14px 0 4px;font-size:15px">Datos privados</h3>
   <input id="pf-dni" placeholder="DNI" value="${esc(p.dni||'')}">
   ${bloquePadre(1,pa)}${bloquePadre(2,pb)}
-  ${(can('gestionar_usuarios')&&users.find(u=>u.id===p.usuarioId))?`<h3 style="margin:14px 0 4px;font-size:15px">Cuenta de acceso</h3>${cuentaHtml(users.find(u=>u.id===p.usuarioId),false,true)}`:''}<div class="fl" style="gap:6px;margin-top:12px;justify-content:flex-end"><button class="b s" onclick="${id?`perVer('${id}')`:'pintarPer()'}">Cancelar</button><button class="b" onclick="perGuardar('${id||''}')">Guardar</button></div></div>`;
+  ${(can('gestionar_usuarios')&&users.find(u=>u.id===p.usuarioId))?`<h3 style="margin:14px 0 4px;font-size:15px">Cuenta de acceso</h3>${cuentaHtml(users.find(u=>u.id===p.usuarioId),false,true)}`:(can('gestionar_usuarios')&&id?perBloqueCrear(p,id):'')}<div class="fl" style="gap:6px;margin-top:12px;justify-content:flex-end"><button class="b s" onclick="${id?`perVer('${id}')`:'pintarPer()'}">Cancelar</button><button class="b" onclick="perGuardar('${id||''}')">Guardar</button></div></div>`;
   if(!perEdit()){['pf-nom','pf-ape','pf-cur','pf-tutor','pf-user','pf-dni'].forEach(i=>{if($(i))$(i).disabled=true});if($('pf-rol'))$('pf-rol').disabled=true}
 }
 async function perGuardar(id){
@@ -2575,7 +2577,7 @@ async function perGuardar(id){
   }catch(e){dbFail(e)}
 }
 document.addEventListener('DOMContentLoaded',()=>{
-  firebase.firestore().collection('personas').onSnapshot(s=>{personas=s.docs.map(d=>({id:d.id,...d.data()}));if(vista()==='per'&&$('per-lista'))$('per-lista').innerHTML=perListaHtml()});
+  authListo.then(()=>firebase.firestore().collection('personas').onSnapshot(s=>{personas=s.docs.map(d=>({id:d.id,...d.data()}));if(vista()==='per'&&$('per-lista'))$('per-lista').innerHTML=perListaHtml()}));
 });
 
 // ===== Historial de cambios (sin contraseñas ni códigos) =====
@@ -2603,7 +2605,7 @@ function cuentasHtml(){
 }
 const secEsCurso=c=>secSlug(c.clave||c.etiqueta).includes('curso');
 document.addEventListener('DOMContentLoaded',()=>{
-  firebase.firestore().collection('historial').orderBy('creado','desc').limit(300).onSnapshot(s=>{historialDatos=s.docs.map(d=>({id:d.id,...d.data()}))});
+  authListo.then(()=>firebase.firestore().collection('historial').orderBy('creado','desc').limit(300).onSnapshot(s=>{historialDatos=s.docs.map(d=>({id:d.id,...d.data()}))}));
 });
 
 // ===== Tarjeta de pase dentro de Personas =====
@@ -2802,6 +2804,45 @@ function tutorListar(){
 function tutorElegir(i){
   $('pf-tutor').value=tutorNombres[i]||'';
   cerrarOv();
+}
+
+// ===== Personas: elegir cuenta (rellena datos) y crear cuenta desde la ficha =====
+function perAutorellenar(){
+  const u=users.find(x=>x.id===$('pf-user').value);if(!u)return;
+  if(u.nombre)$('pf-nom').value=u.nombre;
+  if(u.apellidos)$('pf-ape').value=u.apellidos;
+  if(u.telefono)$('pf-tel').value=u.telefono;
+  if(u.correo)$('pf-cor').value=u.correo;
+}
+function perBloqueCrear(p,pid){
+  const sugerido=(p.nombre||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(' ')[0].replace(/[^a-z0-9._-]/g,'');
+  return `<h3 style="margin:14px 0 4px;font-size:15px">Crear cuenta de acceso</h3>
+  <div style="border:1px dashed #c9a24a;border-radius:10px;padding:10px;background:#fffdf5">
+    <small>La persona entrará con este usuario y la contraseña (PIN de 3 a 6 caracteres).</small>
+    <div class="fl" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input id="pc-usuario" placeholder="Usuario" value="${esc(sugerido)}" style="flex:1;min-width:140px"><input id="pc-pin" placeholder="Contraseña / PIN" style="flex:1;min-width:140px"><select id="pc-rol" style="width:auto"><option value="usuario">Usuario</option><option value="profesor">Profesor</option></select></div>
+    <div class="fl" style="gap:6px;margin-top:8px"><button class="b" onclick="perCrearCuenta('${pid}')">Crear cuenta y vincular</button></div>
+  </div>`;
+}
+async function perCrearCuenta(pid){
+  const p=personas.find(x=>x.id===pid);if(!p)return;
+  const usuario=($('pc-usuario').value||'').trim().toLowerCase().replace(/[^a-z0-9._-]/g,'');
+  const pin=$('pc-pin').value||'';
+  const rol=$('pc-rol').value||'usuario';
+  if(!usuario)return dlg({title:'Falta el usuario',msg:'Escribe el nombre de usuario.',ok:'Vale'});
+  if(pin.length<3)return dlg({title:'Contraseña corta',msg:'Usa entre 3 y 6 caracteres.',ok:'Vale'});
+  if(users.some(u=>(u.usuario||'').toLowerCase()===usuario))return dlg({title:'Usuario repetido',msg:'Ya existe una cuenta con ese usuario.',ok:'Vale'});
+  const email=usuario+'@cuentas.albero.local';
+  const appAlta=firebase.initializeApp(FIREBASE_CONFIG,'alta-'+Date.now());
+  let authUid;
+  try{const c=await appAlta.auth().createUserWithEmailAndPassword(email,claveFb(pin));authUid=c.user.uid;await appAlta.auth().signOut()}
+  catch(e){await appAlta.delete();return dlg({title:'No se pudo crear la cuenta',msg:String(e.message||e.code),ok:'Vale'})}
+  await appAlta.delete();
+  const nombreCompleto=((p.nombre||'')+' '+(p.apellidos||'')).trim();
+  const ref=await firebase.firestore().collection('usuarios').add({usuario,nombre:nombreCompleto,apellidos:p.apellidos||'',telefono:p.telefono||'',correo:p.correo||'',activo:true,pendiente:false,admin:false,rol,permisos:{},authUid,authEmail:email,migradaFecha:new Date().toLocaleString('es-ES'),creado:Date.now()});
+  await firebase.firestore().collection('personas').doc(pid).update({usuarioId:ref.id});
+  histLog('Cuenta',(`Cuenta creada desde Personas: ${usuario} (${nombreCompleto})`));
+  dlg({title:'Cuenta creada',msg:'La persona ya puede entrar con el usuario «'+usuario+'» y la contraseña que has puesto.',ok:'Vale'});
+  perVer(pid);
 }
 
 function secRellenar1(id){
