@@ -95,7 +95,43 @@ main.wide{max-width:1100px}
 .hcell.ed{cursor:pointer}.hcell.ed:hover{outline:2px solid var(--gold);outline-offset:-2px}
 .hr td{background:#f3ede0;color:#7b6a55;font-size:12px;padding:5px;letter-spacing:2px;text-transform:uppercase}
 .hr .hc{font-weight:600}
+/* ===== Tema oscuro (se elige en Ajustes › Apariencia) ===== */
+html.oscuro{color-scheme:dark;--bg:#000;--line:#333;--dark:#f1d58a}
+html.oscuro body{color:#ececec}
+html.oscuro header,html.oscuro .card,html.oscuro .acc,html.oscuro .hwrap{background:#121212}
+html.oscuro input:not([type=checkbox]):not([type=radio]):not([type=range]),html.oscuro select,html.oscuro textarea{background:#1c1c1c;color:#ececec;border-color:#444}
+html.oscuro header small,html.oscuro .item small,html.oscuro .slim,html.oscuro label,html.oscuro .signame,html.oscuro .hcell small{color:#b0b0b0}
+html.oscuro .ck{color:#ececec}
+html.oscuro .b.s,html.oscuro #who{background:#2a2a2a;color:#f1d58a}
+html.oscuro .b.r{background:#3a1714;color:#ffb4a9}
+html.oscuro .nb.home{color:#3e2713}
+html.oscuro .nb.out{background:#121212;color:#ffb4a9;border-color:#5a2a25}
+html.oscuro .nb.out:hover{background:#3a1714}
+html.oscuro .item:hover,html.oscuro .slim:hover{background:#1f1f1f}
+html.oscuro .tile{background:linear-gradient(135deg,#161616,#221d10)}
+html.oscuro .ht thead th,html.oscuro .ht .hc{background:#242014}
+html.oscuro .hcell.clase{background:#1a1813}
+html.oscuro .hcell.guardia{background:#172519}
+html.oscuro .hcell.jefatura{background:#161e2e}
+html.oscuro .hr td{background:#1a1a1a;color:#b0b0b0}
+html.oscuro #sync{background:#2a2a2a!important}
+html.oscuro #login,html.oscuro .ov{background:rgba(0,0,0,.88)}
+html.oscuro #sec-cod{background:#000!important}
+/* Colores escritos en cada elemento. Se respetan el papel (documentos, firmas) y las marcas sobre escaneos. */
+html.oscuro :not(img):not(canvas):not([style*="Calibri"]):not([style*="position:absolute"]):is([style*="background:#fff"],[style*="background:#fdfbf5"],[style*="background:#faf6ec"],[style*="background:#fbf3dc"],[style*="background:#f4eddb"],[style*="background:#f3e8cc"],[style*="background:#eee"]){background:#1c1c1c!important}
+html.oscuro :is([style*="color:#7b6a55"],[style*="color:#6b5a45"],[style*="color:#8a7a65"]){color:#b0b0b0!important}
+html.oscuro :is([style*="color:#3e2713"],[style*="color:#2b2118"],[style*="color:var(--brown)"]){color:#f1d58a!important}
+html.oscuro :is([style*="color:#a3281b"],[style*="color:#b04a3a"]){color:#ffb4a9!important}
+html.oscuro [style*="Calibri"]{color:#2b2118}
 </style>
+<script>
+function ponerTema(t){
+  const osc=t==='oscuro';
+  document.documentElement.classList.toggle('oscuro',osc);
+  document.querySelector('meta[name="theme-color"]').content=osc?'#000000':'#dfb14b';
+}
+try{ponerTema(localStorage.getItem('albero_tema'))}catch(e){}
+</script>
 </head>
 <body>
 
@@ -888,8 +924,15 @@ function pintarHome(){
 }
 const accOpen=new Set(['listas_adm']);
 function togAcc(k,o){o?accOpen.add(k):accOpen.delete(k)}
+function cambiarTema(t){
+  ponerTema(t);
+  try{localStorage.setItem('albero_tema',t)}catch(e){}
+}
 function pintarAdmin(){
-  const S=[];
+  const S=[],osc=document.documentElement.classList.contains('oscuro');
+  S.push(['tema','🌓','Apariencia',`<label class="ck"><input type="radio" name="tema" ${osc?'':'checked'} onchange="cambiarTema('claro')"> Tema blanco</label>
+    <label class="ck"><input type="radio" name="tema" ${osc?'checked':''} onchange="cambiarTema('oscuro')"> Tema negro</label>
+    <small>Se guarda en este dispositivo.</small>`]);
   S.push(['pass','🔑','Mi contraseña',`<label>Contraseña actual</label><input id="m-act" type="password" autocomplete="current-password">
     <label>Contraseña nueva</label><input id="m-new" type="password" autocomplete="new-password">
     <label>Repite la contraseña nueva</label><input id="m-rep" type="password" autocomplete="new-password">
