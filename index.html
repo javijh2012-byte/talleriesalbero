@@ -169,6 +169,19 @@ html.oscuro.nuevo #app.conmenu #menu,html.oscuro .widget{background:#121212}
 html.oscuro #menu button:hover{background:#1f1f1f}
 html.oscuro #menu button.activo{background:#2a2a2a;color:#f1d58a}
 html.oscuro .resumen,html.oscuro .widget small{color:#b0b0b0}
+/* Móvil */
+#fecha .corta{display:none}
+@media(max-width:600px){
+  html.nuevo header{gap:8px;padding:8px 10px}
+  html.nuevo header .t{white-space:nowrap}
+  html.nuevo header .t small,html.nuevo header .t br{display:none}
+  html.nuevo #fecha{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+  #fecha .larga{display:none}
+  #fecha .corta{display:inline}
+  html.nuevo #sync{font-size:0;width:11px;height:11px;padding:0;flex:none;border:2px solid rgba(0,0,0,.25);border-radius:50%}
+  #pie-legal{gap:4px 12px!important;padding:7px 6px!important;font-size:11.5px!important}
+  html.nuevo #app.conmenu #menu{bottom:34px}
+}
 </style>
 <script>
 function ponerTema(t){
@@ -243,7 +256,7 @@ try{ponerDiseno(localStorage.getItem('albero_diseno'))}catch(e){ponerDiseno()}
   <section id="v-detail" class="hide">
     <div class="card" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
       <button class="b s" onclick="go('lists')">Volver</button>
-      <span style="display:flex;gap:8px"><button class="b s" id="d-add" onclick="abrirAnadir()">＋ Añadir</button><button id="d-meta" class="b s" onclick="editarLista()">Editar lista</button><button id="d-share" class="b s" onclick="compartir()">Compartir</button><button class="b" onclick="descargar()">Descargar PDF</button><button id="d-del" class="b r" onclick="borrar()">Eliminar</button></span>
+      <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="b s" id="d-add" onclick="abrirAnadir()">＋ Añadir</button><button id="d-meta" class="b s" onclick="editarLista()">Editar lista</button><button id="d-share" class="b s" onclick="compartir()">Compartir</button><button class="b" onclick="descargar()">Descargar PDF</button><button id="d-del" class="b r" onclick="borrar()">Eliminar</button></span>
     </div>
     <div class="card">
       <h2 id="d-title"></h2><p id="d-sub" style="margin:0 0 12px;color:#7b6a55"></p>
@@ -986,7 +999,8 @@ function pintarMenu(){
   const items=[['🏠','Casa',"go('home')",0,'casa'],...todas,['💡','Propuestas',"go('propuestas')",propPendientes(),'propuestas'],ajustes];
   const activa=seccionDe(vista()||'home');
   $('menu').innerHTML=items.map(([e,t,f,n,k])=>`<button type="button" title="${t}" class="${k===activa?'activo':''} ${k==='ajustes'?'abajo':''}" onclick="cerrarMenu();${f}"><i>${e}</i><span>${t}</span>${n?`<span class="badge">${n}</span>`:''}</button>`).join('');
-  $('fecha').textContent=new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,x=>x.toUpperCase());
+  const fecha=o=>new Date().toLocaleDateString('es-ES',o).replace(/^./,x=>x.toUpperCase());
+  $('fecha').innerHTML='<span class="larga">'+fecha({weekday:'long',day:'numeric',month:'long'})+'</span><span class="corta">'+fecha({weekday:'short',day:'numeric',month:'short'})+'</span>';
   document.documentElement.style.setProperty('--alto',document.querySelector('header').offsetHeight+'px');
 }
 function plegarMenu(){
