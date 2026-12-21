@@ -279,6 +279,8 @@ try{ponerDiseno(localStorage.getItem('albero_diseno'))}catch(e){ponerDiseno()}
   <section id="v-f-resp" class="hide"><div id="f-resp-body"></div></section>
   <section id="v-h-lista" class="hide"><div class="card"><h2>Horarios</h2><input id="h-q" placeholder="Buscar profesor o grupo" oninput="hQ=this.value;pintarHLista()"></div><div id="h-lista-res"></div></section>
   <section id="v-h-ver" class="hide"><div id="h-ver-body"></div></section>
+  <section id="v-proyectos" class="hide"><div id="proy-body"></div></section>
+
   <section id="v-propuestas" class="hide"><div id="prop-body"></div></section>
   <section id="v-admin" class="hide"><div id="admin-body"></div></section>
   <section id="v-per" class="hide"><div id="per-body"></div></section>
@@ -615,7 +617,7 @@ async function pedirAdmin(){
 }
 
 /* ---------- Navegación ---------- */
-const VIEWS=['home','lists','create','detail','e-fill','e-resp','e-edit','propuestas','admin','h-lista','h-ver','f-inicio','f-edit','f-resp','per','chat','prop'];
+const VIEWS=['home','lists','create','detail','e-fill','e-resp','e-edit','propuestas','admin','h-lista','h-ver','f-inicio','f-edit','f-resp','per','chat','prop','proyectos'];
 const gate=v=>(['lists','create','detail'].includes(v)&&!(appOn('listados')&&can('listados')))||(v.startsWith('e-')&&!(appOn('encuestas')&&can('encuestas')))||(v.startsWith('h-')&&!appOn('horarios'));
 function go(v){
   if(me&&gate(v))v='home';
@@ -629,7 +631,7 @@ function go(v){
   if(v.startsWith('e-')){$('e-b-resp').classList.toggle('hide',!can('ver_respuestas'));$('e-b-edit').classList.toggle('hide',!can('editar_preguntas'))}
   if(v==='h-lista')pintarHLista();if(v==='h-ver')pintarHVer();
   if(v==='f-inicio')pintarFInicio();if(v==='f-edit')pintarFEditor();if(v==='f-resp')pintarFResp();
-  if(v==='home')pintarHome();if(v==='per')pintarPer();if(v==='chat')pintarChat();if(v==='prop')pintarProp();if(v==='propuestas')pintarProp();if(v==='admin')pintarAdmin();if(v==='e-fill')pintarForm();if(v==='e-resp')pintarResp();if(v==='e-edit')pintarPreg();
+  if(v==='home')pintarHome();if(v==='proyectos')pintarProyectos();if(v==='per')pintarPer();if(v==='chat')pintarChat();if(v==='prop')pintarProp();if(v==='propuestas')pintarProp();if(v==='admin')pintarAdmin();if(v==='e-fill')pintarForm();if(v==='e-resp')pintarResp();if(v==='e-edit')pintarPreg();
   cerrarMenu();pintarMenu();
 }
 let logoNuevo='';
@@ -981,6 +983,7 @@ gs.sub('respuestas',a=>{respuestas=a.sort((x,y)=>(y.creado||0)-(x.creado||0));if
 function secciones(){
   const c=[];
   if(appOn('listados')&&can('listados'))c.push(['📋','Listados',"go('lists')",0,'listados']);
+  c.push(['🛠️','Proyectos',"go('proyectos')",0,'proyectos']);
   if(appOn('encuestas')&&can('encuestas'))c.push(['❓','Encuestas',"go('e-fill')",0,'encuestas']);
   c.push(['📝','Formularios',"go('f-inicio')",fNuevasTotal(),'formularios']);
   c.push(['👥','Personas',"go('per')",0,'personas']);
@@ -991,7 +994,7 @@ function secciones(){
 }
 const propPendientes=()=>can('gestionar_propuestas')?propuestas.filter(x=>x.estado!=='hecha').length:0;
 const cuentasPendientes=()=>can('gestionar_usuarios')?users.filter(u=>u.pendiente).length:0;
-const seccionDe=v=>['lists','create','detail'].includes(v)?'listados':v.startsWith('e-')?'encuestas':v.startsWith('f-')?'formularios':v.startsWith('h-')?'horarios':v.startsWith('prop')?'propuestas':({home:'casa',per:'personas',chat:'chat',admin:'ajustes'})[v];
+const seccionDe=v=>['lists','create','detail'].includes(v)?'listados':v.startsWith('e-')?'encuestas':v.startsWith('f-')?'formularios':v.startsWith('h-')?'horarios':v.startsWith('prop')?'propuestas':({home:'casa',per:'personas',proyectos:'proyectos',chat:'chat',admin:'ajustes'})[v];
 function pintarMenu(){
   $('app').classList.toggle('conmenu',!!me);
   if(!me){$('menu').innerHTML='';return}
@@ -1030,6 +1033,8 @@ function widgetsHtml(){
     const ls=todasListas.filter(puedeVer);
     caja('📋 Últimos listados',"go('lists')",ls.slice(0,3).map(l=>linea(esc(l.concepto||'Lista'),esc(l.fecha||''))).join('')||'<small>Todavía no hay listas.</small>');
   }
+  const enMarcha=proyectos.filter(x=>x.estado==='marcha');
+  caja('🛠️ Proyectos en marcha',"go('proyectos')",enMarcha.slice(0,3).map(x=>linea(esc(x.nombre),esc(x.responsable||''))).join('')||'<small>No hay ninguno en marcha.</small>');
   const nf=fNuevasTotal();
   caja('📝 Formularios',"go('f-inicio')",cifra(nf,nf===1?'respuesta nueva':'respuestas nuevas'));
   if(can('gestionar_usuarios'))caja('🔐 Cuentas y contraseñas',"accOpen.add('solic');go('admin')",cifra(cuentasPendientes(),'por revisar'));
@@ -1083,7 +1088,7 @@ function pintarAdmin(){
     <label class="ck"><input type="checkbox" ${appOn('horarios')?'checked':''} onchange="setApp('horarios',this.checked)"> Horarios activada</label>`]);
   $('admin-body').innerHTML=S.map(([k,e,t,h])=>`<details class="acc" ${accOpen.has(k)?'open':''} ontoggle="togAcc('${k}',this.open)"><summary><span>${e}</span>${t}</summary><div class="accb">${h}</div></details>`).join('');
 }
-const COPIA_COLS=['listas','preguntas','respuestas','formularios','formRespuestas','solicitudes','usuariosArchivo','personas','horarios','propuestas','config','hilos','mensajes','historial'];
+const COPIA_COLS=['listas','preguntas','respuestas','formularios','formRespuestas','solicitudes','usuariosArchivo','personas','horarios','propuestas','proyectos','config','hilos','mensajes','historial'];
 async function leerCol(n){
   if(store.online){const s=await firebase.firestore().collection(n).get();return s.docs.map(d=>({...d.data(),id:d.id}))}
   try{return JSON.parse(localStorage.getItem('albero_'+n)||'[]')}catch(e){return[]}
@@ -1317,6 +1322,47 @@ function csv(){
 
 /* ---------- Propuestas ---------- */
 const PTIPO={problema:'🐞 Problema',funcion:'✨ Nueva función',correccion:'✏️ Corrección'};
+/* Proyectos */
+let proyectos=[];
+const PROY_ESTADOS={idea:'💭 Idea',marcha:'🔨 En marcha',hecho:'✅ Terminado'};
+const puedeEditarProy=x=>me.admin||x.creadoPor===me.id;
+gs.sub('proyectos',a=>{
+  proyectos=a.sort((x,y)=>(y.creado||0)-(x.creado||0));
+  if(me){const v=vista();if(v==='proyectos')pintarProyectos();if(v==='home')pintarHome()}
+});
+function pintarProyectos(){
+  const grupos=['marcha','idea','hecho'].map(k=>{
+    const L=proyectos.filter(x=>(x.estado||'idea')===k);
+    return L.length?`<div class="card"><h2 style="font-size:17px">${PROY_ESTADOS[k]}</h2>`+L.map(x=>`<div class="item" ${puedeEditarProy(x)?`onclick="editarProyecto('${x.id}')"`:'style="cursor:default"'}><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(x.nombre)}</b>${x.descripcion?`<div style="white-space:pre-wrap">${esc(x.descripcion)}</div>`:''}${x.responsable?`<small>Responsable: ${esc(x.responsable)}</small>`:''}</div></div>`).join('')+'</div>':'';
+  }).join('');
+  $('proy-body').innerHTML=`<div class="card"><div class="fl" style="margin:0"><h2 style="margin:0">🛠️ Proyectos</h2><button class="b" onclick="editarProyecto()">＋ Nuevo</button></div></div>`+(grupos||'<div class="card"><p style="margin:0">Todavía no hay proyectos.</p></div>');
+}
+function editarProyecto(id){
+  const x=proyectos.find(p=>p.id===id)||{};
+  if(id&&!puedeEditarProy(x))return;
+  ovHtml(`<h2>${id?'Editar proyecto':'Nuevo proyecto'}</h2>
+    <label>Nombre</label><input id="pr-nombre" maxlength="80" value="${esc(x.nombre||'')}">
+    <label>Descripción</label><textarea id="pr-desc" rows="4" maxlength="1000">${esc(x.descripcion||'')}</textarea>
+    <label>Responsable</label><input id="pr-resp" maxlength="80" value="${esc(x.responsable||'')}">
+    <label>Estado</label><select id="pr-estado">${Object.entries(PROY_ESTADOS).map(([k,t])=>`<option value="${k}" ${k===(x.estado||'idea')?'selected':''}>${t}</option>`).join('')}</select>
+    <div class="bar"><button class="b s" onclick="cerrarOv()">Cancelar</button>${id?`<button class="b r" onclick="borrarProyecto('${id}')">Eliminar</button>`:''}<button class="b" onclick="guardarProyecto('${id||''}')">Guardar</button></div>`);
+}
+async function guardarProyecto(id){
+  const d={nombre:$('pr-nombre').value.trim(),descripcion:$('pr-desc').value.trim(),responsable:$('pr-resp').value.trim(),estado:$('pr-estado').value};
+  if(!d.nombre){await dlg({title:'Falta el nombre',msg:'Escribe el nombre del proyecto.'});return}
+  cerrarOv();
+  try{
+    if(id)await gs.upd('proyectos',id,d);
+    else{await gs.add('proyectos',{...d,creadoPor:me.id,creado:Date.now()});histLog('Proyecto','Nuevo: '+d.nombre)}
+  }catch(e){dbFail(e)}
+}
+async function borrarProyecto(id){
+  const x=proyectos.find(p=>p.id===id);if(!x||!puedeEditarProy(x))return;
+  cerrarOv();
+  if(!await dlg({title:'Eliminar proyecto',msg:'Se borrará «'+x.nombre+'».',ok:'Eliminar',cancel:'Cancelar'}))return;
+  try{await gs.del('proyectos',id);histLog('Proyecto','Eliminado: '+x.nombre)}catch(e){dbFail(e)}
+}
+
 gs.sub('propuestas',a=>{
   propuestas=a.sort((x,y)=>(y.creado||0)-(x.creado||0));
   if(me){const v=vista();if(v==='propuestas')pintarPropLista();if(v==='home')pintarHome()}
