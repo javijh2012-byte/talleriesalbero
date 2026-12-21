@@ -6,9 +6,9 @@
 <title>Gestión Taller IES Albero</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#dfb14b">
-<link rel="icon" type="image/png" href="icono-192.png">
-<link rel="apple-touch-icon" href="icono-192.png">
-<link rel="icon" type="image/png" sizes="512x512" href="icono-512.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -433,8 +433,29 @@ $('sync').textContent=store.online?'Sincronizado':'Solo local';
 $('sync').style.background=store.online?'#d9f2dc':'#fde7c4';
 
 /* ---------- Acceso ---------- */
+// Sin sesión no se puede leer la lista de usuarios: primero se entra en Firebase y luego se lee la cuenta.
+async function entrarSinLista(u,p){
+  const e=$('pinerr'),base=u.replace(/[^a-z0-9._-]/g,'');
+  if(!base||!p){e.textContent='Escribe tu usuario y tu contraseña';return}
+  e.textContent='Comprobando…';
+  for(const n of ['',2,3,4,5]){
+    let fu;
+    try{fu=(await firebase.auth().signInWithEmailAndPassword(base+n+'@cuentas.albero.local',claveFb(p))).user}
+    catch(er){if(er.code==='auth/too-many-requests'){e.textContent='Demasiados intentos. Espera unos minutos.';return}continue}
+    let d;
+    try{d=(await firebase.firestore().collection('usuarios').where('authUid','==',fu.uid).get()).docs[0]}
+    catch(er){await firebase.auth().signOut();e.textContent='Error con la base de datos: '+(er.code||er.message);return}
+    if(!d){await firebase.auth().signOut();continue}
+    if(d.data().activo===false){await firebase.auth().signOut();e.textContent='Usuario deshabilitado o pendiente de activación';return}
+    sessionStorage.setItem('albero_sess',d.id);
+    if($('lg-rec').checked)localStorage.setItem('albero_sess_l',d.id);else localStorage.removeItem('albero_sess_l');
+    location.reload();return;
+  }
+  e.textContent='Usuario o contraseña incorrectos';
+}
 async function entrar(){
   const u=$('lg-u').value.trim().toLowerCase(),p=$('lg-p').value,e=$('pinerr');
+  if(!users.length&&store.online&&!dbErr)return entrarSinLista(u,p);
   if(!users.length){e.textContent=dbErr?'Error con la base de datos: '+dbErr:'Conectando… inténtalo de nuevo en unos segundos';return}
   const x=users.find(y=>y.id===u||(y.usuario||'').toLowerCase()===u);
   let ok=false;
@@ -814,7 +835,7 @@ const vista=()=>VIEWS.find(x=>!$('v-'+x).classList.contains('hide'));
 function refrescar(){const v=vista();if(gate(v)){go('home');return}if(v==='admin'&&document.activeElement&&document.activeElement.closest('#admin-body'))return;if(v==='home'||v==='admin')go(v);else if(v==='e-resp')pintarResp();else if(v==='e-edit')pintarPreg();else if(v==='h-lista')pintarHLista();else if(v==='h-ver')pintarHVer()}
 const gs=(()=>{
   if(store.online){const db=firebase.firestore();
-    return{sub:(n,cb,meta)=>db.collection(n).onSnapshot({includeMetadataChanges:!!meta},q=>cb(q.docs.map(d=>({...d.data(),id:d.id})),q.metadata.fromCache),e=>{dbErr=e.code||String(e);$('dbst').textContent='Versión 4 · error: '+dbErr}),
+    return{sub:(n,cb,meta)=>authListo.then(()=>{const fu=firebase.auth().currentUser;if(!fu||fu.isAnonymous){$('dbst').textContent='Versión 4 · inicia sesión';return}db.collection(n).onSnapshot({includeMetadataChanges:!!meta},q=>cb(q.docs.map(d=>({...d.data(),id:d.id})),q.metadata.fromCache),e=>{dbErr=e.code||String(e);$('dbst').textContent='Versión 4 · error: '+dbErr})}),
       set:(n,id,d)=>db.collection(n).doc(id).set(d),add:(n,d)=>db.collection(n).add(d),
       upd:(n,id,d)=>db.collection(n).doc(id).update(d),del:(n,id)=>db.collection(n).doc(id).delete(),
       cuentaAdd:(id,it)=>db.collection('socios').doc(id).update({cuenta:firebase.firestore.FieldValue.arrayUnion(...it)}),
@@ -874,7 +895,7 @@ function pintarAdmin(){
     <label>Repite la contraseña nueva</label><input id="m-rep" type="password" autocomplete="new-password">
     <button class="b" style="margin-top:12px;width:100%" onclick="cambiarPass()">Cambiar contraseña</button>`]);
   if(me.admin)S.push(['listas_adm','📋','Listas y creadores',listasAdminHtml()]);
-  if(me.admin)S.push(['copia','💾','Copia de seguridad',`<small style="color:#6b5a45">Descarga un archivo con los listados, encuestas, formularios y sus respuestas, usuarios (sin contraseñas) y solicitudes. Guárdalo en un sitio seguro: contiene datos personales.</small>
+  if(me.admin)S.push(['copia','💾','Copia de seguridad',`<small style="color:#6b5a45">Descarga un archivo con los listados, encuestas, formularios y sus respuestas, socios, personas, horarios, propuestas, ajustes, Secretaría, conversaciones (solo el primer mensaje), historial, usuarios (sin contraseñas) y solicitudes. Guárdalo en un sitio seguro: contiene datos personales.</small>
     <button id="copia-btn" class="b" style="width:100%;margin-top:8px" onclick="copiaDescargar()">⬇ Descargar copia de seguridad</button>
     <label class="b s" style="display:block;text-align:center;margin-top:8px;cursor:pointer">⬆ Restaurar desde una copia<input type="file" accept=".json,application/json" class="hide" onchange="copiaRestaurar(this)"></label>`]);
   if(can('privacidad_editar'))S.push(['priv','🔒','Privacidad y consentimientos',privAdminHtml()]);
@@ -890,7 +911,7 @@ function pintarAdmin(){
     <label class="ck"><input type="checkbox" ${appOn('horarios')?'checked':''} onchange="setApp('horarios',this.checked)"> Horarios activada</label>`]);
   $('admin-body').innerHTML=S.map(([k,e,t,h])=>`<details class="acc" ${accOpen.has(k)?'open':''} ontoggle="togAcc('${k}',this.open)"><summary><span>${e}</span>${t}</summary><div class="accb">${h}</div></details>`).join('');
 }
-const COPIA_COLS=['listas','preguntas','respuestas','formularios','formRespuestas','solicitudes','usuariosArchivo'];
+const COPIA_COLS=['listas','preguntas','respuestas','formularios','formRespuestas','solicitudes','usuariosArchivo','socios','personas','horarios','propuestas','config','secretariaDocs','secretariaDatos','secretariaRellenos','hilos','mensajes','historial'];
 async function leerCol(n){
   if(store.online){const s=await firebase.firestore().collection(n).get();return s.docs.map(d=>({...d.data(),id:d.id}))}
   try{return JSON.parse(localStorage.getItem('albero_'+n)||'[]')}catch(e){return[]}
@@ -929,7 +950,7 @@ async function cambiarPass(){
     try{
       const fu=firebase.auth().currentUser;
       if(!fu)throw {code:'sin-sesion',message:'Vuelve a entrar en la app y prueba otra vez.'};
-      await fu.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(me.authEmail,a));
+      await fu.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(me.authEmail,claveFb(a)));
       await fu.updatePassword(n);
       await firebase.firestore().collection('usuarios').doc(me.id).update({passFecha:new Date().toLocaleString('es-ES')}).catch(()=>{});
     }catch(e){await dlg({title:'No se pudo cambiar',msg:'Revisa la contraseña actual. '+(e.message||e.code||'')});return}
@@ -2933,7 +2954,7 @@ function rcAceptar(){
 // (no hay función nueva: el administrador usa «Restablecer contraseña» y envía la temporal)
 
 // ===== Ayuda y chats privados (cada solicitud es un hilo entre la persona y el administrador) =====
-const CHAT_PROHIBIDO=/contrase[ñn]a|\bclave\b|c[oó]digo|\bpin\b|\b[A-Z0-9]{8}\b/i;
+const CHAT_PROHIBIDO=/contrase[ñn]a|\bclave\b|c[oó]digo|\bpin\b|\b(?=[A-Z0-9]*\d)[A-Z0-9]{8}\b/i;
 let hilos=[],hiloAbierto=null,hiloMsgs=[],hiloMsgsUnsub=null,hilosUnsub=null;
 const esStaff=()=>can('gestionar_usuarios')||can('personas_editar');
 const miUid=()=>firebase.auth().currentUser?.uid||'';
