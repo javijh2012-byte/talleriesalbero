@@ -279,7 +279,7 @@ try{ponerDiseno(localStorage.getItem('albero_diseno'))}catch(e){ponerDiseno()}
   <section id="v-h-ver" class="hide"><div id="h-ver-body"></div></section>
   <section id="v-tablon" class="hide"><div id="tab-body"></div></section>
 
-  <section id="v-proyectos" class="hide"><div id="proy-body"></div><div id="proy-drive"></div></section>
+  <section id="v-proyectos" class="hide"><div id="proy-body"></div></section>
 
   <section id="v-propuestas" class="hide"><div id="prop-body"></div></section>
   <section id="v-admin" class="hide"><div id="admin-body"></div></section>
@@ -1386,34 +1386,32 @@ async function proyFotoQuitar(id){
   if(!await dlg({title:'Quitar foto',msg:'Se borrará del proyecto.',ok:'Quitar',cancel:'Cancelar'}))return;
   try{await gs.del('proyectoFotos',id)}catch(e){dbFail(e)}
 }
-// Carpeta de Drive compartida como «Cualquiera con el enlace»
+// Carpeta de Drive: se abre en Drive, que comprueba si la cuenta tiene acceso
 function driveId(t){
   t=String(t||'').trim();
   const m=t.match(/^https:\/\/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?(?:mobile\/)?folders\/|(?:open|embeddedfolderview)\?(?:[^#]*&)?id=)([\w-]{10,100})(?=$|[?&#\/])/);
   return m?m[1]:'';
 }
-// Va fuera de proy-body para que no se recargue cada vez que cambia algo del proyecto
-function pintarDrive(id){
-  const c=$('proy-drive');id=/^[\w-]{10,100}$/.test(id||'')?id:'';
-  if((c.dataset.id||'')===id)return;
-  c.dataset.id=id;
-  c.innerHTML=id?`<div class="card"><div class="fl" style="flex-wrap:wrap"><h2 style="font-size:17px;margin:0">📁 Archivos</h2><a class="b s" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="https://drive.google.com/drive/folders/${id}">Abrir en Drive ↗</a></div><iframe src="https://drive.google.com/embeddedfolderview?id=${id}#list" title="Archivos del proyecto en Google Drive" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:420px;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe><small style="color:#7b6a55">Si no se ven los archivos, la carpeta no está compartida como «Cualquiera con el enlace».</small></div>`:'';
+function proyArchivosHtml(x){
+  const L=(x.archivos||[]).filter(a=>urlOk(a.url)),d=/^[\w-]{10,100}$/.test(x.driveId||'')?x.driveId:'';
+  if(!d&&!L.length)return '';
+  return `<div class="card"><h2 style="font-size:17px;margin:0 0 10px">📁 Archivos</h2>${d?`<a class="b" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener noreferrer" href="https://drive.google.com/drive/folders/${d}">Abrir carpeta en Drive ↗</a><small style="display:block;margin-top:6px;color:#7b6a55">Entra con tu cuenta del IES Albero.</small>`:''}${L.map(a=>`<a class="item" style="color:inherit;text-decoration:none;margin-top:8px" target="_blank" rel="noopener noreferrer" href="${esc(a.url)}"><b style="flex:1;min-width:0;overflow-wrap:anywhere">📄 ${esc(a.n||a.url)}</b><span>↗</span></a>`).join('')}</div>`;
 }
+const proyFilaArchivo=(a={})=>`<div class="pr-arch" style="display:flex;gap:6px;margin-bottom:8px;align-items:center"><div style="flex:1;min-width:0"><input class="pa-n" maxlength="80" placeholder="Nombre (ej. Plano)" value="${esc(a.n||'')}"><input class="pa-u" inputmode="url" placeholder="https://..." value="${esc(a.url||'')}" style="margin-top:4px"></div><button class="b s" style="padding:4px 10px" aria-label="Quitar enlace" onclick="this.parentNode.remove()">✕</button></div>`;
 function pintarProyecto(x){
-  pintarDrive(x.driveId);
   const ed=puedeEditarProy(x),mias=averias.filter(a=>a.proyectoId===x.id),ab=mias.filter(a=>a.estado!=='arreglada'),ar=mias.filter(a=>a.estado==='arreglada');
   const fotos=proyFotos.filter(f=>imgOk(f.v));
   $('proy-body').innerHTML=`<div class="card"><div class="fl" style="flex-wrap:wrap"><button class="b s" onclick="go('proyectos')">‹ Proyectos</button><span style="display:flex;gap:6px;flex-wrap:wrap">${ed?`<button class="b s" onclick="editarProyecto('${x.id}')">Editar</button>`:''}<button class="b r" onclick="averiaNueva('${x.id}')">⚠️ Avería</button></span></div>
     <h2 style="margin:8px 0 4px;overflow-wrap:anywhere">${esc(x.nombre)}</h2><small>${PROY_ESTADOS[x.estado]||PROY_ESTADOS.idea}${x.responsable?' · Responsable: '+esc(x.responsable):''}</small>
     ${x.descripcion?`<p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0">${esc(x.descripcion)}</p>`:''}</div>
     ${ab.length?`<div class="card">${ab.map(a=>averiaHtml(a)).join('')}</div>`:''}
+    ${proyArchivosHtml(x)}
     ${ed||fotos.length?`<div class="card"><div class="fl"><h2 style="font-size:17px;margin:0">📷 Fotos</h2>${ed?`<button class="b" onclick="$('pf-file').click()">＋ Añadir fotos</button><input type="file" id="pf-file" accept="image/*" multiple hidden onchange="proyFotosSubir(this)">`:''}</div>
       <div style="display:flex;flex-wrap:wrap;margin:0 -6px;align-items:flex-start">${fotos.map(f=>`<div id="pf-${f.id}" style="width:${fotoAncho(f.ancho)}%;box-sizing:border-box;padding:6px"><img src="${f.v}" alt="Foto de ${esc(x.nombre)}" style="display:block;width:100%;border-radius:10px">${ed?`<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><input type="range" min="20" max="100" step="5" value="${fotoAncho(f.ancho)}" aria-label="Tamaño de la foto" style="flex:1;min-width:0;padding:0" oninput="$('pf-${f.id}').style.width=this.value+'%'" onchange="proyFotoAncho('${f.id}',this.value)"><button class="b s" style="padding:2px 9px" aria-label="Quitar foto" onclick="proyFotoQuitar('${f.id}')">✕</button></div>`:''}</div>`).join('')||'<small style="padding:0 6px;color:#7b6a55">Todavía no hay fotos.</small>'}</div></div>`:''}
     ${ar.length?`<details class="card"><summary style="cursor:pointer;font-weight:700">Averías arregladas (${ar.length})</summary>${ar.map(a=>`<p style="margin:8px 0 0;overflow-wrap:anywhere">${esc(a.texto)}<br><small>Avisó ${esc(a.autor||'')} · Arreglada por ${esc(a.arregladaPor||'')} el ${a.arreglada?new Date(a.arreglada).toLocaleDateString('es-ES'):''}</small></p>`).join('')}</details>`:''}`;
 }
 function pintarProyectos(){
   if(proyAbierto){const x=proyectos.find(p=>p.id===proyAbierto);if(x)return pintarProyecto(x);cerrarProyecto()}
-  pintarDrive('');
   const ab=averiasAbiertas();
   const grupos=['marcha','idea','hecho'].map(k=>{
     const L=proyectos.filter(x=>(x.estado||'idea')===k);
@@ -1430,14 +1428,17 @@ function editarProyecto(id){
     <label>Responsable</label><input id="pr-resp" maxlength="80" value="${esc(x.responsable||'')}">
     <label>Estado</label><select id="pr-estado">${Object.entries(PROY_ESTADOS).map(([k,t])=>`<option value="${k}" ${k===(x.estado||'idea')?'selected':''}>${t}</option>`).join('')}</select>
     <label>Carpeta de Google Drive (opcional)</label><input id="pr-drive" inputmode="url" placeholder="https://drive.google.com/drive/folders/..." value="${x.driveId?'https://drive.google.com/drive/folders/'+esc(x.driveId):''}">
-    <small style="color:#7b6a55">Compártela en Drive como «Cualquiera con el enlace» y «Lector». Cualquiera que tenga el enlace podrá verla.</small>
+    <small style="color:#7b6a55">Compártela en Drive con «IES Albero» como «Lector».</small>
+    <label>Enlaces a archivos (opcional)</label><div id="pr-archivos">${(x.archivos||[]).map(proyFilaArchivo).join('')}</div><button class="b s" onclick="$('pr-archivos').insertAdjacentHTML('beforeend',proyFilaArchivo())">＋ Enlace a archivo</button>
     <div class="bar"><button class="b s" onclick="cerrarOv()">Cancelar</button>${id?`<button class="b r" onclick="borrarProyecto('${id}')">Eliminar</button>`:''}<button class="b" onclick="guardarProyecto('${id||''}')">Guardar</button></div>`);
 }
 async function guardarProyecto(id){
   if(id?!puedeEditarProy(proyectos.find(p=>p.id===id)||{}):!me.admin)return;
-  const d={nombre:$('pr-nombre').value.trim(),descripcion:$('pr-desc').value.trim(),responsable:$('pr-resp').value.trim(),estado:$('pr-estado').value,driveId:driveId($('pr-drive').value)};
+  const d={nombre:$('pr-nombre').value.trim(),descripcion:$('pr-desc').value.trim(),responsable:$('pr-resp').value.trim(),estado:$('pr-estado').value,driveId:driveId($('pr-drive').value),archivos:[...document.querySelectorAll('.pr-arch')].map(f=>({n:f.querySelector('.pa-n').value.trim(),url:f.querySelector('.pa-u').value.trim()})).filter(a=>a.n||a.url)};
   if(!d.nombre){await dlg({title:'Falta el nombre',msg:'Escribe el nombre del proyecto.'});return}
   if($('pr-drive').value.trim()&&!d.driveId){await dlg({title:'Enlace de Drive no válido',msg:'Pega el enlace de una carpeta: empieza por https://drive.google.com/drive/folders/'});return}
+  const malo=d.archivos.find(a=>!urlOk(a.url));
+  if(malo){await dlg({title:'Enlace no válido',msg:'Revisa el enlace'+(malo.n?' de «'+malo.n+'»':'')+': debe empezar por https://'});return}
   cerrarOv();
   try{
     if(id)await gs.upd('proyectos',id,d);
