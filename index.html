@@ -225,7 +225,6 @@ try{ponerDiseno(localStorage.getItem('albero_diseno'))}catch(e){ponerDiseno()}
 <nav id="menu"></nav><div id="menu-fondo" onclick="cerrarMenu()"></div>
 <main>
   <div id="tb-l" class="card tb hide"><button id="l-nueva" class="b" onclick="nuevaLista()">Nueva lista</button><button class="b s" onclick="go('lists')">Guardadas</button><button class="b s" onclick="openSettings()">Ajustes</button></div>
-  <div id="tb-e" class="card tb hide"><button class="b" onclick="go('e-fill')">Hacer encuesta</button><button id="e-b-resp" class="b s" onclick="go('e-resp')">Respuestas</button><button id="e-b-edit" class="b s" onclick="go('e-edit')">Preguntas</button></div>
   <div id="tb-h" class="card tb hide"><button class="b" onclick="go('h-lista')">Todos los horarios</button><button id="h-b-new" class="b s hide" onclick="editHorario()">＋ Nuevo horario</button></div>
   <section id="v-home"><div id="home-avisos"></div><div class="card"><h2>Hola, <span id="h-name"></span><span id="h-punto">.</span></h2><div id="home-cards"></div></div></section>
   <section id="v-lists" class="hide">
@@ -269,9 +268,6 @@ try{ponerDiseno(localStorage.getItem('albero_diseno'))}catch(e){ponerDiseno()}
   </section>
 
   
-<section id="v-e-fill" class="hide"><div id="e-fill-body"></div></section>
-  <section id="v-e-resp" class="hide"><div id="e-resp-body"></div></section>
-  <section id="v-e-edit" class="hide"><div id="e-edit-body"></div></section>
   <section id="v-f-inicio" class="hide"><div id="f-inicio-body"></div></section>
   <section id="v-f-edit" class="hide"><div id="f-edit-body"></div></section>
   <section id="v-f-resp" class="hide"><div id="f-resp-body"></div></section>
@@ -284,7 +280,6 @@ try{ponerDiseno(localStorage.getItem('albero_diseno'))}catch(e){ponerDiseno()}
   <section id="v-propuestas" class="hide"><div id="prop-body"></div></section>
   <section id="v-admin" class="hide"><div id="admin-body"></div></section>
   <section id="v-per" class="hide"><div id="per-body"></div></section>
-  <section id="v-chat" class="hide"><div id="chat-body"></div></section>
   <section id="v-prop" class="hide"><div id="prop-body"></div></section>
 </main>
 </div>
@@ -393,14 +388,6 @@ try{ponerDiseno(localStorage.getItem('albero_diseno'))}catch(e){ponerDiseno()}
   <label>Teléfono</label><input id="rg-tel" type="tel" autocomplete="off" placeholder="600123456">
   <label class="ck" style="align-items:flex-start;font-size:13px"><input type="checkbox" id="rg-ok" style="width:22px;flex-shrink:0;padding:0"> <span id="rg-ok-txt">Acepto que el centro guarde mi nombre, correo y teléfono para gestionar mi cuenta y contactar conmigo. Solo los verá el personal autorizado y se conservan registrados.</span></label>
   <div class="bar"><button class="b s" onclick="$('regmodal').classList.add('hide')">Cancelar</button><button class="b" onclick="enviarRegistro()">Crear cuenta</button></div>
-</div></div>
-<div id="qmodal" class="ov hide"><div class="card">
-  <h2>Pregunta</h2>
-  <label>Texto de la pregunta</label><input id="q-texto">
-  <label>Tipo</label><select id="q-tipo" onchange="qTipo()"></select>
-  <div id="q-opcrow"><label>Opciones (una por línea)</label><textarea id="q-opc" rows="4"></textarea></div>
-  <label class="ck"><input type="checkbox" id="q-oblig"> Obligatoria</label>
-  <div class="bar"><button class="b s" onclick="$('qmodal').classList.add('hide')">Cancelar</button><button class="b r" id="q-del" onclick="borrarPreg()">Eliminar</button><button class="b" onclick="guardarPreg()">Guardar</button></div>
 </div></div>
 <script>
 window.FORM_PUBLICO=new URLSearchParams(location.search).get('f')||null;
@@ -617,21 +604,19 @@ async function pedirAdmin(){
 }
 
 /* ---------- Navegación ---------- */
-const VIEWS=['home','lists','create','detail','e-fill','e-resp','e-edit','propuestas','admin','h-lista','h-ver','f-inicio','f-edit','f-resp','per','chat','prop','proyectos','tablon'];
-const gate=v=>(['lists','create','detail'].includes(v)&&!(appOn('listados')&&can('listados')))||(v.startsWith('e-')&&!(appOn('encuestas')&&can('encuestas')))||(v.startsWith('h-')&&!appOn('horarios'));
+const VIEWS=['home','lists','create','detail','propuestas','admin','h-lista','h-ver','f-inicio','f-edit','f-resp','per','prop','proyectos','tablon'];
+const gate=v=>(['lists','create','detail'].includes(v)&&!(appOn('listados')&&can('listados')))||(v.startsWith('h-')&&!appOn('horarios'));
 function go(v){
   if(me&&gate(v))v='home';
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v));
   $('tb-l').classList.toggle('hide',!['lists','create','detail'].includes(v));
-  $('tb-e').classList.toggle('hide',!v.startsWith('e-'));
   $('tb-h').classList.toggle('hide',!v.startsWith('h-'));$('h-b-new').classList.toggle('hide',!can('horarios_editar'));$('l-nueva').classList.toggle('hide',!can('listados'));
   document.querySelector('main').classList.toggle('wide',v==='h-ver');
   if(v==='create'){fillLetters();tipoChg();pintarColsCrear();pintarEditores()}
   if(v==='lists')renderListas();
-  if(v.startsWith('e-')){$('e-b-resp').classList.toggle('hide',!can('ver_respuestas'));$('e-b-edit').classList.toggle('hide',!can('editar_preguntas'))}
   if(v==='h-lista')pintarHLista();if(v==='h-ver')pintarHVer();
   if(v==='f-inicio')pintarFInicio();if(v==='f-edit')pintarFEditor();if(v==='f-resp')pintarFResp();
-  if(v==='home')pintarHome();cerrarProyecto();if(v==='proyectos')pintarProyectos();if(v==='tablon')pintarTablon();if(v==='per')pintarPer();if(v==='chat')pintarChat();if(v==='prop')pintarProp();if(v==='propuestas')pintarProp();if(v==='admin')pintarAdmin();if(v==='e-fill')pintarForm();if(v==='e-resp')pintarResp();if(v==='e-edit')pintarPreg();
+  if(v==='home')pintarHome();cerrarProyecto();if(v==='proyectos')pintarProyectos();if(v==='tablon')pintarTablon();if(v==='per')pintarPer();if(v==='prop')pintarProp();if(v==='propuestas')pintarProp();if(v==='admin')pintarAdmin();
   cerrarMenu();pintarMenu();
 }
 let logoNuevo='';
@@ -940,17 +925,16 @@ function pintarFirmas(l){
   });
 }
 
-/* ---------- Usuarios, apps y encuestas ---------- */
-const PERMS=[['listados','Listados: usar (ver, marcar y rellenar las listas a las que tiene acceso)'],['listados_editar','Listados: crear y editar (listas, columnas y ajustes)'],['avisos_gestionar','Avisos y tablón: crear, editar y eliminar avisos en Home y notas en el tablón'],['listados_eliminar','Listados: eliminar listas'],['listados_enlaces','Listados: gestionar enlaces compartidos'],['encuestas','Encuestas: usar (responder y ver el historial)'],['encuestas_editar','Encuestas: crear y editar preguntas'],['encuestas_eliminar','Encuestas: eliminar respuestas'],['horarios_editar','Horarios: crear, editar y eliminar'],['gestionar_propuestas','Ver y gestionar propuestas'],['gestionar_usuarios','Gestionar usuarios'],['gestionar_apps','Activar/desactivar apps y ajustes de Encuestas'],['privacidad_editar','Privacidad y consentimientos: editar los textos de todos los formularios'],['formularios_eliminar','Formularios: eliminar respuestas'],['personas_editar','Personas: crear y editar datos (los datos privados solo los ven administradores y profesores)']];
-const TIPOS={texto:'Texto',numero:'Número',test:'Test (una sola opción)',multiple:'Varias opciones',correo:'Correo @iesalbero.es',curso:'Curso y grupo'};
-const ALIAS={editar_columnas:'listados_editar',ajustes_listados:'listados_editar',eliminar_listas:'listados_eliminar',ver_respuestas:'encuestas',editar_preguntas:'encuestas_editar',eliminar_respuestas:'encuestas_eliminar'};
+/* ---------- Usuarios y apps ---------- */
+const PERMS=[['listados','Listados: usar (ver, marcar y rellenar las listas a las que tiene acceso)'],['listados_editar','Listados: crear y editar (listas, columnas y ajustes)'],['avisos_gestionar','Avisos y tablón: crear, editar y eliminar avisos en Home y notas en el tablón'],['listados_eliminar','Listados: eliminar listas'],['listados_enlaces','Listados: gestionar enlaces compartidos'],['horarios_editar','Horarios: crear, editar y eliminar'],['gestionar_propuestas','Ver y gestionar propuestas'],['gestionar_usuarios','Gestionar usuarios'],['gestionar_apps','Activar/desactivar apps'],['privacidad_editar','Privacidad y consentimientos: editar los textos de todos los formularios'],['formularios_eliminar','Formularios: eliminar respuestas'],['personas_editar','Personas: crear y editar datos (los datos privados solo los ven administradores y profesores)']];
+const ALIAS={editar_columnas:'listados_editar',ajustes_listados:'listados_editar',eliminar_listas:'listados_eliminar'};
 const canon=p=>ALIAS[p]||p;
 const can=p=>!!me&&(!!me.admin||Object.keys(me.permisos||{}).some(k=>!!me.permisos[k]&&canon(k)===canon(p)));
 const hasP=(u,k)=>Object.keys(u.permisos||{}).some(x=>u.permisos[x]&&canon(x)===k);
 const tieneTodos=()=>!!me&&(!!me.admin||PERMS.every(([k])=>can(k)));
 const appOn=a=>(cfg.apps||{})[a]!==false;
 const vista=()=>VIEWS.find(x=>!$('v-'+x).classList.contains('hide'));
-function refrescar(){pintarMenu();const v=vista();if(gate(v)){go('home');return}if(v==='admin'&&document.activeElement&&document.activeElement.closest('#admin-body'))return;if(v==='home'||v==='admin')go(v);else if(v==='e-resp')pintarResp();else if(v==='e-edit')pintarPreg();else if(v==='h-lista')pintarHLista();else if(v==='h-ver')pintarHVer()}
+function refrescar(){pintarMenu();const v=vista();if(gate(v)){go('home');return}if(v==='admin'&&document.activeElement&&document.activeElement.closest('#admin-body'))return;if(v==='home'||v==='admin')go(v);else if(v==='h-lista')pintarHLista();else if(v==='h-ver')pintarHVer()}
 const gs=(()=>{
   if(store.online){const db=firebase.firestore();
     return{sub:(n,cb,meta)=>authListo.then(()=>{const fu=firebase.auth().currentUser;if(!fu||fu.isAnonymous){$('dbst').textContent='Versión 4 · inicia sesión';return}db.collection(n).onSnapshot({includeMetadataChanges:!!meta},q=>cb(q.docs.map(d=>({...d.data(),id:d.id})),q.metadata.fromCache),e=>{dbErr=e.code||String(e);$('dbst').textContent='Versión 4 · error: '+dbErr})}),
@@ -965,7 +949,7 @@ const gs=(()=>{
     async upd(n,id,d){put(n,get(n).map(x=>x.id===id?{...x,...d}:x))},
     async del(n,id){put(n,get(n).filter(x=>x.id!==id))}};
 })();
-let preguntas=[],respuestas=[],propuestas=[],seeded=false,editId=null,editQ=null;
+let propuestas=[],seeded=false,editId=null;
 let conectado=false;
 const dbFail=e=>{dbErr=e.code||String(e);$('dbst').textContent='Versión 4 · error al guardar: '+dbErr};
 setTimeout(()=>{if(!conectado&&store.online&&!dbErr)$('dbst').textContent='Versión 4 · sin respuesta de la base de datos (revisa Internet y que Firestore esté creado)'},8000);
@@ -977,24 +961,20 @@ gs.sub('usuarios',(a,fc)=>{
   if(me){const u=a.find(x=>x.id===me.id);if(!u||u.activo===false)salir();else{me=u;refrescar()}}
   else{const id=sessionStorage.getItem('albero_sess')||localStorage.getItem('albero_sess_l'),u=id&&a.find(x=>x.id===id);if(u&&u.activo!==false){abrirSesion(u);}}
 },true);
-gs.sub('preguntas',a=>{preguntas=a.sort((x,y)=>(x.orden||0)-(y.orden||0));if(me&&vista()==='e-edit')pintarPreg()});
-gs.sub('respuestas',a=>{respuestas=a.sort((x,y)=>(y.creado||0)-(x.creado||0));if(me&&vista()==='e-resp')pintarResp()});
 
 function secciones(){
   const c=[['📌','Tablón',"go('tablon')",0,'tablon']];
   if(appOn('listados')&&can('listados'))c.push(['📋','Listados',"go('lists')",0,'listados']);
   c.push(['🛠️','Proyectos',"go('proyectos')",averiasAbiertas().length,'proyectos']);
-  if(appOn('encuestas')&&can('encuestas'))c.push(['❓','Encuestas',"go('e-fill')",0,'encuestas']);
   c.push(['📝','Formularios',"go('f-inicio')",fNuevasTotal(),'formularios']);
   c.push(['👥','Personas',"go('per')",0,'personas']);
-  c.push(['💬','Ayuda y chats',"go('chat')",0,'chat']);
   if(appOn('horarios'))c.push(['🕒','Horarios',"go('h-lista')",0,'horarios']);
   c.push(['⚙️','Ajustes',"go('admin')",0,'ajustes']);
   return c;
 }
 const propPendientes=()=>can('gestionar_propuestas')?propuestas.filter(x=>x.estado!=='hecha').length:0;
 const cuentasPendientes=()=>can('gestionar_usuarios')?users.filter(u=>u.pendiente).length:0;
-const seccionDe=v=>['lists','create','detail'].includes(v)?'listados':v.startsWith('e-')?'encuestas':v.startsWith('f-')?'formularios':v.startsWith('h-')?'horarios':v.startsWith('prop')?'propuestas':({home:'casa',per:'personas',proyectos:'proyectos',tablon:'tablon',chat:'chat',admin:'ajustes'})[v];
+const seccionDe=v=>['lists','create','detail'].includes(v)?'listados':v.startsWith('f-')?'formularios':v.startsWith('h-')?'horarios':v.startsWith('prop')?'propuestas':({home:'casa',per:'personas',proyectos:'proyectos',tablon:'tablon',admin:'ajustes'})[v];
 function pintarMenu(){
   $('app').classList.toggle('conmenu',!!me);
   if(!me){$('menu').innerHTML='';return}
@@ -1083,9 +1063,7 @@ function pintarAdmin(){
   if(can('gestionar_usuarios'))S.push(['solic','🔐','Solicitudes',solicHtml()]);
   if(can('gestionar_usuarios'))S.push(['hist','📋','Historial',histHtml()]);
   S.push(['listados','📋','Listados','<button class="b s" style="width:100%;margin-top:4px" onclick="openSettings()">Abrir ajustes de Listados</button>']);
-  if(can('gestionar_apps'))S.push(['enc','❓','Encuestas',`<label>Título de la encuesta</label><input id="e-titulo" value="${esc(cfg.enc_titulo||'')}"><label>Mensaje al terminar</label><input id="e-gracias" value="${esc(cfg.enc_gracias||'')}"><button class="b" style="margin-top:12px;width:100%" onclick="guardarEnc()">Guardar</button>`]);
   if(can('gestionar_apps'))S.push(['apps','🧩','Aplicaciones',`<label class="ck"><input type="checkbox" ${appOn('listados')?'checked':''} onchange="setApp('listados',this.checked)"> Listados activada</label>
-    <label class="ck"><input type="checkbox" ${appOn('encuestas')?'checked':''} onchange="setApp('encuestas',this.checked)"> Encuestas activada</label>
     <label class="ck"><input type="checkbox" ${appOn('horarios')?'checked':''} onchange="setApp('horarios',this.checked)"> Horarios activada</label>`]);
   $('admin-body').innerHTML=S.map(([k,e,t,h])=>`<details class="acc" ${accOpen.has(k)?'open':''} ontoggle="togAcc('${k}',this.open)"><summary><span>${e}</span>${t}</summary><div class="accb">${h}</div></details>`).join('');
 }
@@ -1140,7 +1118,6 @@ async function cambiarPass(){
   await dlg({title:'Contraseña cambiada',msg:'La próxima vez entra con la nueva.'});
 }
 function setApp(a,v){store.setCfg({...cfg,apps:{...(cfg.apps||{}),[a]:v}})}
-async function guardarEnc(){store.setCfg({...cfg,enc_titulo:$('e-titulo').value.trim(),enc_gracias:$('e-gracias').value.trim()});await dlg({title:'Guardado'})}
 
 function editUser(id){
   if(id==='admin'&&me.id!=='admin'){dlg({title:'No permitido',msg:'Solo el usuario admin puede editar al administrador.'});return}
@@ -1228,99 +1205,6 @@ function solicHtml(){
   const bloqueP=pend.length?`<b style="display:block;margin:4px 0 6px">Cuentas nuevas por activar</b>`+pend.map(u=>`<div class="item" onclick="editUser('${u.id}')"><div><b>${esc(u.nombre||u.usuario)}</b><br><small>${esc(u.usuario)} · ${esc(u.correo||'')} · ${esc(u.telefono||'')}</small></div><span>›</span></div>`).join(''):'';
   return bloqueP||'<small style="color:#7b6a55">No hay solicitudes pendientes.</small>';
 }
-/* Preguntas */
-$('q-tipo').innerHTML=Object.entries(TIPOS).map(([k,t])=>`<option value="${k}">${t}</option>`).join('');
-function qTipo(){$('q-opcrow').classList.toggle('hide',!['test','multiple'].includes($('q-tipo').value))}
-function pintarPreg(){
-  if(!can('editar_preguntas')){$('e-edit-body').innerHTML='<div class="card">No tienes permiso para editar preguntas.</div>';return}
-  $('e-edit-body').innerHTML=`<div class="card"><div class="fl"><h2 style="margin:0">Preguntas</h2><button class="b" onclick="editPreg()">Nueva</button></div>`+(preguntas.length?preguntas.map((p,i)=>`<div class="item"><div style="flex:1" onclick="editPreg('${p.id}')"><b>${i+1}. ${esc(p.texto)}</b><br><small>${TIPOS[p.tipo]||p.tipo}${p.obligatoria?' · obligatoria':''}</small></div><span style="display:flex;gap:4px"><button class="b s" style="padding:6px 10px" onclick="mover('${p.id}',-1)">▲</button><button class="b s" style="padding:6px 10px" onclick="mover('${p.id}',1)">▼</button></span></div>`).join(''):'<p style="color:#7b6a55">Todavía no hay preguntas. Crea la primera con “Nueva”.</p>')+'</div>';
-}
-function mover(id,d){
-  const i=preguntas.findIndex(p=>p.id===id),j=i+d;if(j<0||j>=preguntas.length)return;
-  const a=preguntas[i],b=preguntas[j],oa=a.orden||0,ob=b.orden||0;
-  gs.upd('preguntas',a.id,{orden:ob===oa?ob+d:ob});gs.upd('preguntas',b.id,{orden:oa});
-}
-function editPreg(id){
-  editQ=id||null;const p=id?preguntas.find(x=>x.id===id):{tipo:'texto',obligatoria:false,opciones:[]};
-  $('q-texto').value=p.texto||'';$('q-tipo').value=p.tipo;$('q-opc').value=(p.opciones||[]).join('\n');$('q-oblig').checked=!!p.obligatoria;
-  qTipo();$('q-del').classList.toggle('hide',!id);$('qmodal').classList.remove('hide');
-}
-async function guardarPreg(){
-  const texto=$('q-texto').value.trim(),tipo=$('q-tipo').value,opciones=$('q-opc').value.split('\n').map(x=>x.trim()).filter(Boolean);
-  if(!texto){await dlg({title:'Falta el texto',msg:'Escribe la pregunta.'});return}
-  if(['test','multiple'].includes(tipo)&&opciones.length<2){await dlg({title:'Faltan opciones',msg:'Escribe al menos dos opciones, una por línea.'});return}
-  const d={texto,tipo,obligatoria:$('q-oblig').checked,opciones:['test','multiple'].includes(tipo)?opciones:[]};
-  if(editQ)gs.upd('preguntas',editQ,d);else gs.add('preguntas',{...d,orden:Date.now()});
-  $('qmodal').classList.add('hide');
-}
-async function borrarPreg(){
-  if(!await dlg({title:'Eliminar pregunta',msg:'Las respuestas ya enviadas se conservan. ¿Eliminar?',ok:'Eliminar',cancel:'Cancelar'}))return;
-  gs.del('preguntas',editQ);$('qmodal').classList.add('hide');
-}
-
-/* Rellenar encuesta */
-function campo(p){
-  const id='q-'+p.id,o=(p.opciones||[]);
-  if(p.tipo==='texto')return`<input id="${id}">`;
-  if(p.tipo==='numero')return`<input id="${id}" type="number" inputmode="decimal">`;
-  if(p.tipo==='correo')return`<input id="${id}" type="email" placeholder="nombre@iesalbero.es" autocapitalize="off">`;
-  if(p.tipo==='test')return o.map(x=>`<label class="ck"><input type="radio" name="${id}" value="${esc(x)}"> ${esc(x)}</label>`).join('');
-  if(p.tipo==='multiple')return o.map(x=>`<label class="ck"><input type="checkbox" data-q="${id}" value="${esc(x)}"> ${esc(x)}</label>`).join('');
-  return`<div class="row"><select id="${id}-e" onchange="cursoChg('${id}')"><option value="ESO">ESO</option><option value="Bachillerato">Bachillerato</option></select><select id="${id}-n"></select><select id="${id}-l"></select></div>`;
-}
-function cursoChg(id){
-  const b=$(id+'-e').value==='Bachillerato';
-  $(id+'-n').innerHTML=(b?['1º','2º']:['1º','2º','3º','4º']).map(x=>`<option>${x}</option>`).join('');
-  $(id+'-l').innerHTML=(b?cfg.bach:cfg.eso).split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option>${x}</option>`).join('');
-}
-function pintarForm(){
-  let h=`<div class="card"><h2>${esc(cfg.enc_titulo||'Encuesta')}</h2>`;
-  if(!preguntas.length)h+='<p style="color:#7b6a55">Todavía no hay preguntas en la encuesta.</p>';
-  preguntas.forEach((p,i)=>h+=`<label>${i+1}. ${esc(p.texto)}${p.obligatoria?' *':''}</label>`+campo(p));
-  if(preguntas.length)h+='<button class="b" id="e-send" style="width:100%;margin-top:16px" onclick="enviarEnc()">Enviar respuestas</button>';
-  $('e-fill-body').innerHTML=h+'</div>';
-  preguntas.filter(p=>p.tipo==='curso').forEach(p=>cursoChg('q-'+p.id));
-}
-function leer(p){
-  const id='q-'+p.id;
-  if(p.tipo==='test'){const r=document.querySelector(`input[name="${id}"]:checked`);return r?r.value:''}
-  if(p.tipo==='multiple')return[...document.querySelectorAll(`input[data-q="${id}"]:checked`)].map(i=>i.value);
-  if(p.tipo==='curso')return`${$(id+'-n').value} ${$(id+'-e').value} ${$(id+'-l').value}`;
-  return $(id).value.trim();
-}
-async function enviarEnc(){
-  const datos={},preg={};
-  for(const p of preguntas){
-    const v=leer(p),vacio=v===''||(Array.isArray(v)&&!v.length);
-    if(vacio){if(p.obligatoria){await dlg({title:'Falta una respuesta',msg:'Responde: '+p.texto});return}continue}
-    if(p.tipo==='correo'&&!/^[^\s@]+@iesalbero\.es$/i.test(v)){await dlg({title:'Correo no válido',msg:'El correo debe terminar en @iesalbero.es'});return}
-    datos[p.id]=v;preg[p.id]=p.texto;
-  }
-  if(!Object.keys(datos).length){await dlg({title:'Sin respuestas',msg:'Responde al menos una pregunta.'});return}
-  $('e-send').disabled=true;
-  gs.add('respuestas',{creado:Date.now(),fecha:new Date().toLocaleString('es-ES'),usuario:me.usuario,nombre:me.nombre||me.usuario,datos,preg}).catch(console.error);
-  await dlg({title:'¡Enviado!',msg:cfg.enc_gracias||'Gracias por responder.'});
-  pintarForm();
-}
-
-/* Respuestas */
-const fv=v=>Array.isArray(v)?v.join(', '):v;
-const qtxt=(r,k)=>(r.preg||{})[k]||(preguntas.find(p=>p.id===k)||{}).texto||'(pregunta eliminada)';
-function pintarResp(){
-  if(!can('ver_respuestas')){$('e-resp-body').innerHTML='<div class="card">No tienes permiso para ver las respuestas.</div>';return}
-  $('e-resp-body').innerHTML=`<div class="card"><div class="fl"><h2 style="margin:0">Respuestas (${respuestas.length})</h2><button class="b" onclick="csv()">Descargar CSV</button></div></div>`+respuestas.map(r=>`<div class="card"><small>${esc(r.fecha||'')} · ${esc(r.nombre||r.usuario||'')}</small>`+Object.entries(r.datos||{}).map(([k,v])=>`<p style="margin:8px 0 0"><b>${esc(qtxt(r,k))}</b><br>${esc(fv(v))}</p>`).join('')+(can('eliminar_respuestas')?`<button class="b r" style="padding:6px 12px;margin-top:10px" onclick="borrarResp('${r.id}')">Eliminar</button>`:'')+'</div>').join('');
-}
-async function borrarResp(id){
-  if(!await dlg({title:'Eliminar respuesta',msg:'Se eliminará esta respuesta para siempre. ¿Seguro?',ok:'Eliminar',cancel:'Cancelar'}))return;
-  gs.del('respuestas',id).catch(e=>dlg({title:'No se pudo eliminar',msg:String(e.code||e)}));
-}
-function csv(){
-  const cols={};respuestas.forEach(r=>Object.keys(r.datos||{}).forEach(k=>cols[k]=qtxt(r,k)));
-  const ks=Object.keys(cols),q=x=>'"'+String(x==null?'':Array.isArray(x)?x.join('; '):x).replace(/"/g,'""')+'"';
-  const rows=[['Fecha','Usuario',...ks.map(k=>cols[k])].map(q).join(';')].concat(respuestas.map(r=>[r.fecha,r.nombre||r.usuario,...ks.map(k=>(r.datos||{})[k])].map(q).join(';')));
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='respuestas-encuesta.csv';a.click();
-}
-
 /* ---------- Propuestas ---------- */
 const PTIPO={problema:'🐞 Problema',funcion:'✨ Nueva función',correccion:'✏️ Corrección'};
 /* Proyectos */
@@ -2251,7 +2135,7 @@ function perResolverTutor(txt,selfId){
 }
 
 // ===== Permisos agrupados por sección (desplegables) =====
-const PERM_GRUPOS=[['listados','Listados'],['encuestas','Encuestas'],['horarios','Horarios'],['personas','Personas'],['politicas','Políticas y atención']];
+const PERM_GRUPOS=[['listados','Listados'],['horarios','Horarios'],['personas','Personas'],['politicas','Políticas y atención']];
 function pintarPermisos(u){
   const grupos=PERM_GRUPOS.map(([pre,titulo])=>[titulo,PERMS.filter(([k])=>k.startsWith(pre))]);
   const resto=PERMS.filter(([k])=>!PERM_GRUPOS.some(([pre])=>k.startsWith(pre)));
@@ -2382,130 +2266,6 @@ function rcAceptar(){
   const v=$('per-foto-vista');if(v)v.src=perFotoTmp;
   cerrarOv();
 }
-// ===== Ayuda y chats privados (cada solicitud es un hilo entre la persona y el administrador) =====
-const CHAT_PROHIBIDO=/contrase[ñn]a|\bclave\b|\bpin\b/i;
-let hilos=[],hiloAbierto=null,hiloMsgs=[],hiloMsgsUnsub=null,hilosUnsub=null;
-const esStaff=()=>can('gestionar_usuarios')||can('personas_editar');
-const miUid=()=>firebase.auth().currentUser?.uid||'';
-function hiloNombre(h){return h.personaNombre?('Chat admin — '+h.personaNombre):('Chat admin — '+(h.creadoPor?.nombre||'(sin nombre)'))}
-function hilosSuscribir(){
-  if(hilosUnsub||!me)return;
-  const ref=firebase.firestore().collection('hilos');
-  const q=esStaff()?ref:ref.where('participantes','array-contains',miUid());
-  hilosUnsub=q.onSnapshot(s=>{
-    hilos=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.creado||0)-(a.creado||0));
-    if(vista()==='chat')pintarHilosLista();
-  },()=>{});
-}
-function hilosListaHtml(){
-  if(!hilos.length)return '<p style="color:#7b6a55">No hay solicitudes todavía.</p>';
-  return hilos.map(h=>`<div class="item" style="cursor:pointer" onclick="hiloAbrir('${h.id}')"><div><b>${esc(esStaff()?hiloNombre(h):(h.tipo||'Solicitud'))}</b><br><small>${esc(h.tipo||'')} · ${esc(h.fecha||'')} · ${h.estado==='cerrado'?'cerrada':'abierta'}</small></div><span>›</span></div>`).join('');
-}
-function pintarHilosLista(){const e=$('hilos-lista');if(e)e.innerHTML=hilosListaHtml()}
-function pintarChat(){
-  if(!me){$('chat-body').innerHTML='<div class="card">Inicia sesión para ver tus solicitudes.</div>';return}
-  hilosSuscribir();
-  $('chat-body').innerHTML=`<div class="card">
-    <div class="fl" style="justify-content:space-between;gap:6px;flex-wrap:wrap"><h2 style="margin:0">Ayuda y chats</h2><button class="b s" onclick="go('home')">Volver</button></div>
-    <div class="fl" style="gap:6px;flex-wrap:wrap;margin:10px 0"><button class="b" onclick="ayudaSolicitar()">＋ Nueva solicitud</button>${esStaff()?'<button class="b s" onclick="escribirAPersona()">Escribir a una persona</button>':''}</div>
-    <div id="hilos-lista">${hilosListaHtml()}</div>
-    <div id="hilo-abierto" style="margin-top:12px"></div>
-  </div>`;
-}
-function hiloAbrir(id){
-  const h=hilos.find(x=>x.id===id);if(!h)return;
-  hiloAbierto=id;
-  if(hiloMsgsUnsub){hiloMsgsUnsub();hiloMsgsUnsub=null}
-  hiloMsgs=[];
-  const pintar=()=>{
-    const pane=$('hilo-abierto');if(!pane)return;
-    pane.innerHTML=`<div class="card" style="border-left:4px solid #d4af37">
-      <div class="fl" style="justify-content:space-between;gap:6px;flex-wrap:wrap"><b>${esc(esStaff()?hiloNombre(h):(h.tipo||'Solicitud'))}</b><button class="b s" onclick="hiloCerrarVista()">Cerrar</button></div>
-      <small>${esc(h.tipo||'')} · ${esc(h.fecha||'')}${h.creadoPor?.contacto?' · '+esc(h.creadoPor.contacto):''}</small>
-      <div style="margin:10px 0;max-height:50vh;overflow:auto">
-        <div style="background:#faf6ec;border-radius:8px;padding:8px;margin:6px 0"><b>${esc(h.creadoPor?.nombre||'')}</b> <small>${esc(h.fecha||'')}</small><div style="white-space:pre-wrap">${esc(h.texto||'')}</div></div>
-        ${hiloMsgs.map(m=>`<div style="background:#fff;border:1px solid #eee;border-radius:8px;padding:8px;margin:6px 0"><b>${esc(m.autor||'')}</b> <small>${esc(m.fecha||'')}</small><div style="white-space:pre-wrap">${esc(m.texto||'')}</div></div>`).join('')}
-      </div>
-      ${h.estado==='cerrado'?'<small>Esta solicitud está cerrada.</small>':`<div class="fl" style="gap:6px;flex-wrap:wrap"><textarea id="hilo-txt" rows="2" placeholder="Escribe un mensaje" style="flex:1;min-width:200px"></textarea><button class="b" onclick="hiloEnviar()">Enviar</button></div>`}
-      ${esStaff()?`<div class="fl" style="gap:6px;margin-top:8px">${h.estado==='cerrado'?'<button class="b s" onclick="hiloEstado(\'abierto\')">Reabrir</button>':'<button class="b s" onclick="hiloEstado(\'cerrado\')">Cerrar solicitud</button>'}</div>`:''}
-    </div>`;
-  };
-  pintar();
-  hiloMsgsUnsub=firebase.firestore().collection('hilos').doc(id).collection('mensajes').orderBy('creado').onSnapshot(s=>{hiloMsgs=s.docs.map(d=>d.data());pintar()},()=>{});
-}
-function hiloCerrarVista(){
-  hiloAbierto=null;
-  if(hiloMsgsUnsub){hiloMsgsUnsub();hiloMsgsUnsub=null}
-  const pane=$('hilo-abierto');if(pane)pane.innerHTML='';
-}
-async function hiloEnviar(){
-  const t=($('hilo-txt').value||'').trim();if(!t||!hiloAbierto)return;
-  if(CHAT_PROHIBIDO.test(t))return dlg({title:'Mensaje no permitido',msg:'No se pueden enviar contraseñas ni claves.',ok:'Vale'});
-  await firebase.firestore().collection('hilos').doc(hiloAbierto).collection('mensajes').add({texto:t,autor:me.nombre||me.usuario,autorUid:miUid(),fecha:new Date().toLocaleString('es-ES'),creado:Date.now()});
-  $('hilo-txt').value='';
-}
-async function hiloEstado(estado){
-  if(!hiloAbierto)return;
-  await firebase.firestore().collection('hilos').doc(hiloAbierto).update({estado});
-}
-function ayudaTipo(){$('ay-persona-w').classList.toggle('hide',$('ay-tipo').value!=='Problema con una persona')}
-function ayudaSolicitar(){
-  const dentro=!!me;
-  const opciones=['Propuesta','Problema con la contraseña o el acceso','Cambio en un dato','Problema con una persona','Otro'];
-  ovHtml(`<h2>Solicitar ayuda</h2>
-    <label>Tipo de ayuda</label><select id="ay-tipo" onchange="ayudaTipo()">${opciones.map(o=>`<option>${o}</option>`).join('')}</select>
-    <div id="ay-persona-w" class="hide"><label>Persona</label><select id="ay-persona"><option value="">— Elegir —</option>${personas.map(p=>`<option value="${p.id}">${esc((p.apellidos||'')+', '+(p.nombre||''))}</option>`).join('')}</select></div>
-    ${dentro?'':`<label>Nombre y apellidos</label><input id="ay-nom"><label>Usuario (si lo tienes)</label><input id="ay-usr"><label>Teléfono o correo para responderte</label><input id="ay-con">`}
-    <label>Escribe tu mensaje</label><textarea id="ay-txt" rows="4"></textarea>
-    <div class="bar"><button class="b s" onclick="cerrarOv()">Cancelar</button><button class="b" onclick="ayudaEnviar()">Enviar</button></div>`);
-}
-async function ayudaEnviar(){
-  const dentro=!!me;
-  const tipo=$('ay-tipo').value;
-  const texto=($('ay-txt').value||'').trim();
-  const nombre=dentro?(me.nombre||me.usuario):(($('ay-nom')?.value)||'').trim();
-  if(!nombre||!texto)return dlg({title:'Faltan datos',msg:'Escribe tu nombre y tu mensaje.',ok:'Vale'});
-  if(CHAT_PROHIBIDO.test(texto))return dlg({title:'Mensaje no permitido',msg:'No escribas contraseñas ni claves.',ok:'Vale'});
-  let personaId='',personaNombre='';
-  if(tipo==='Problema con una persona'){
-    const p=personas.find(x=>x.id===$('ay-persona')?.value);
-    if(!p)return dlg({title:'Elige la persona',msg:'Selecciona la persona del problema.',ok:'Vale'});
-    personaId=p.id;personaNombre=((p.nombre||'')+' '+(p.apellidos||'')).trim();
-  }
-  const uid=miUid();
-  await firebase.firestore().collection('hilos').add({
-    tipo,estado:'abierta',texto,personaId,personaNombre,
-    creadoPor:{nombre,id:dentro?me.id:'',usuario:dentro?me.usuario:(($('ay-usr')?.value)||'').trim(),contacto:dentro?(me.correo||''):(($('ay-con')?.value)||'').trim()},
-    creadoPorUid:uid,participantes:uid?[uid]:[],
-    fecha:new Date().toLocaleString('es-ES'),creado:Date.now()
-  });
-  cerrarOv();
-  dlg({title:'Enviado',msg:'El administrador lo verá. Si estás dentro de la app, lo encontrarás en Ayuda y chats.',ok:'Vale'});
-}
-function escribirAPersona(){
-  ovHtml(`<h2>Escribir a una persona</h2>
-    <label>Persona</label><select id="ep-p"><option value="">— Elegir —</option>${personas.filter(p=>{const u=users.find(x=>x.id===p.usuarioId);return u&&u.authUid}).map(p=>`<option value="${p.id}">${esc((p.apellidos||'')+', '+(p.nombre||''))}</option>`).join('')}</select>
-    <small>Solo aparecen las personas con cuenta de acceso.</small>
-    <label>Mensaje</label><textarea id="ep-txt" rows="4"></textarea>
-    <div class="bar"><button class="b s" onclick="cerrarOv()">Cancelar</button><button class="b" onclick="escribirAPersonaEnviar()">Enviar</button></div>`);
-}
-async function escribirAPersonaEnviar(){
-  const p=personas.find(x=>x.id===$('ep-p').value);
-  const t=($('ep-txt').value||'').trim();
-  if(!p||!t)return dlg({title:'Faltan datos',msg:'Elige una persona y escribe el mensaje.',ok:'Vale'});
-  if(CHAT_PROHIBIDO.test(t))return dlg({title:'Mensaje no permitido',msg:'No se pueden enviar contraseñas ni claves.',ok:'Vale'});
-  const u=users.find(x=>x.id===p.usuarioId);
-  await firebase.firestore().collection('hilos').add({
-    tipo:'Mensaje del administrador',estado:'abierta',texto:t,
-    personaId:p.id,personaNombre:((p.nombre||'')+' '+(p.apellidos||'')).trim(),
-    creadoPor:{nombre:me.nombre||me.usuario,id:me.id,usuario:me.usuario,contacto:''},
-    creadoPorUid:miUid(),participantes:[u.authUid,miUid()],
-    fecha:new Date().toLocaleString('es-ES'),creado:Date.now()
-  });
-  cerrarOv();
-  dlg({title:'Enviado',msg:'La persona lo verá en Ayuda y chats.',ok:'Vale'});
-}
-
 // ===== Eliminar personas, lista de usuarios y sincronización cuenta <-> ficha =====
 async function perEliminar(id){
   const p=personas.find(x=>x.id===id);if(!p||!perEdit())return;
@@ -2567,7 +2327,6 @@ function histCategoria(h){
   return 'Otros';
 }
 function histHtml(){
-  hilosSuscribir();
   const L=historialDatos.slice(0,400);
   const grupos=['Creación de cuentas','Cambios en cuentas','Contraseñas','Personas','Fotos','Otros'];
   const caja='border:1px solid #e6d9b8;border-radius:10px;padding:6px 10px;margin:6px 0;background:#fff';
@@ -2576,14 +2335,7 @@ function histHtml(){
     if(!items.length)return '';
     return `<details style="${caja}"><summary style="cursor:pointer;font-weight:600;color:#3e2713">${g} <small style="color:#7b6a55;font-weight:400">· ${items.length}</small></summary>${items.map(h=>`<div style="padding:6px 0;border-bottom:1px solid #eee;font-size:13px">${esc(h.texto||'')}<br><small>${esc(h.por||'')} · ${esc(h.fecha||'')}</small></div>`).join('')}</details>`;
   }).join('')||'<small style="color:#7b6a55">Todavía no hay movimientos.</small>';
-  const H=(hilos||[]).slice(0,200);
-  const bloqueConv=`<details open style="${caja}"><summary style="cursor:pointer;font-weight:600;color:#3e2713">Conversaciones <small style="color:#7b6a55;font-weight:400">· ${H.length}</small></summary>${H.length?H.map(h=>`<div class="item" style="cursor:pointer" onclick="histAbrirConv('${h.id}')"><div><b>${esc(hiloNombre(h))}</b><br><small>${esc(h.tipo||'')} · ${esc(h.fecha||'')} · ${h.estado==='cerrado'?'cerrada':'abierta'}</small></div><span>›</span></div>`).join(''):'<small style="color:#7b6a55">No hay conversaciones todavía.</small>'}</details>`;
-  return bloqueMov+bloqueConv;
-}
-
-function histAbrirConv(id){
-  go('chat');
-  setTimeout(()=>hiloAbrir(id),250);
+  return bloqueMov;
 }
 
 function fLimpiar(){
