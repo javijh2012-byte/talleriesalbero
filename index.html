@@ -279,7 +279,7 @@ try{ponerDiseno(localStorage.getItem('albero_diseno'))}catch(e){ponerDiseno()}
   <section id="v-h-ver" class="hide"><div id="h-ver-body"></div></section>
   <section id="v-tablon" class="hide"><div id="tab-body"></div></section>
 
-  <section id="v-proyectos" class="hide"><div id="proy-body"></div></section>
+  <section id="v-proyectos" class="hide"><div id="proy-body"></div><div id="proy-drive"></div></section>
 
   <section id="v-propuestas" class="hide"><div id="prop-body"></div></section>
   <section id="v-admin" class="hide"><div id="admin-body"></div></section>
@@ -344,7 +344,7 @@ try{ponerDiseno(localStorage.getItem('albero_diseno'))}catch(e){ponerDiseno()}
   <div class="bar"><button class="b s" onclick="$('colmodal').classList.add('hide')">Cancelar</button><button class="b" onclick="guardarColsLista()">Guardar</button></div>
 </div></div>
 <div id="usermodal" class="ov hide"><div class="card">
-  <h2>Usuario</h2>
+  <h2 id="u-titulo">Usuario</h2>
   <label>Nombre</label><input id="u-nombre">
   <label>Usuario (para entrar)</label><input id="u-user" autocapitalize="off">
   <label>Contraseña</label><input id="u-pass">
@@ -631,7 +631,7 @@ function go(v){
   if(v.startsWith('e-')){$('e-b-resp').classList.toggle('hide',!can('ver_respuestas'));$('e-b-edit').classList.toggle('hide',!can('editar_preguntas'))}
   if(v==='h-lista')pintarHLista();if(v==='h-ver')pintarHVer();
   if(v==='f-inicio')pintarFInicio();if(v==='f-edit')pintarFEditor();if(v==='f-resp')pintarFResp();
-  if(v==='home')pintarHome();if(v==='proyectos')pintarProyectos();if(v==='tablon')pintarTablon();if(v==='per')pintarPer();if(v==='chat')pintarChat();if(v==='prop')pintarProp();if(v==='propuestas')pintarProp();if(v==='admin')pintarAdmin();if(v==='e-fill')pintarForm();if(v==='e-resp')pintarResp();if(v==='e-edit')pintarPreg();
+  if(v==='home')pintarHome();cerrarProyecto();if(v==='proyectos')pintarProyectos();if(v==='tablon')pintarTablon();if(v==='per')pintarPer();if(v==='chat')pintarChat();if(v==='prop')pintarProp();if(v==='propuestas')pintarProp();if(v==='admin')pintarAdmin();if(v==='e-fill')pintarForm();if(v==='e-resp')pintarResp();if(v==='e-edit')pintarPreg();
   cerrarMenu();pintarMenu();
 }
 let logoNuevo='';
@@ -983,7 +983,7 @@ gs.sub('respuestas',a=>{respuestas=a.sort((x,y)=>(y.creado||0)-(x.creado||0));if
 function secciones(){
   const c=[['📌','Tablón',"go('tablon')",0,'tablon']];
   if(appOn('listados')&&can('listados'))c.push(['📋','Listados',"go('lists')",0,'listados']);
-  c.push(['🛠️','Proyectos',"go('proyectos')",0,'proyectos']);
+  c.push(['🛠️','Proyectos',"go('proyectos')",averiasAbiertas().length,'proyectos']);
   if(appOn('encuestas')&&can('encuestas'))c.push(['❓','Encuestas',"go('e-fill')",0,'encuestas']);
   c.push(['📝','Formularios',"go('f-inicio')",fNuevasTotal(),'formularios']);
   c.push(['👥','Personas',"go('per')",0,'personas']);
@@ -1089,7 +1089,7 @@ function pintarAdmin(){
     <label class="ck"><input type="checkbox" ${appOn('horarios')?'checked':''} onchange="setApp('horarios',this.checked)"> Horarios activada</label>`]);
   $('admin-body').innerHTML=S.map(([k,e,t,h])=>`<details class="acc" ${accOpen.has(k)?'open':''} ontoggle="togAcc('${k}',this.open)"><summary><span>${e}</span>${t}</summary><div class="accb">${h}</div></details>`).join('');
 }
-const COPIA_COLS=['listas','preguntas','respuestas','formularios','formRespuestas','solicitudes','usuariosArchivo','personas','horarios','propuestas','proyectos','avisos','tablon','config','hilos','mensajes','historial'];
+const COPIA_COLS=['listas','preguntas','respuestas','formularios','formRespuestas','solicitudes','usuariosArchivo','personas','horarios','propuestas','proyectos','proyectoFotos','averias','avisos','tablon','config','hilos','mensajes','historial'];
 async function leerCol(n){
   if(store.online){const s=await firebase.firestore().collection(n).get();return s.docs.map(d=>({...d.data(),id:d.id}))}
   try{return JSON.parse(localStorage.getItem('albero_'+n)||'[]')}catch(e){return[]}
@@ -1144,6 +1144,7 @@ async function guardarEnc(){store.setCfg({...cfg,enc_titulo:$('e-titulo').value.
 
 function editUser(id){
   if(id==='admin'&&me.id!=='admin'){dlg({title:'No permitido',msg:'Solo el usuario admin puede editar al administrador.'});return}
+  $('u-titulo').textContent=id?'Editar usuario':'Añadir usuario';
   editId=id||null;const u=id?users.find(x=>x.id===id):{permisos:{}};
   $('u-nombre').value=u.nombre||'';$('u-user').value=u.usuario||'';$('u-user').disabled=!!id;$('u-pass').value='';$('u-pass').placeholder=id?'Dejar vacía para no cambiarla':'Contraseña';$('u-correo').value=u.correo||'';$('u-tel').value=u.telefono||'';
   $('u-activo').checked=id?u.activo!==false:true;$('u-activo').disabled=id==='admin';
@@ -1168,7 +1169,7 @@ async function guardarUser(){
     const emailNuevo=usuario+'@cuentas.albero.local';
     const appAlta=firebase.initializeApp(FIREBASE_CONFIG,'alta-'+Date.now());
     try{const c=await appAlta.auth().createUserWithEmailAndPassword(emailNuevo,claveFb(pass));cred={authUid:c.user.uid,authEmail:emailNuevo};await appAlta.auth().signOut()}
-    catch(er){await appAlta.delete();await dlg({title:'No se pudo crear la cuenta',msg:String(er.message||er.code)});return}
+    catch(er){await appAlta.delete();await dlg({title:'No se pudo crear la cuenta',msg:er.code==='auth/email-already-in-use'?'Ese nombre de usuario ya se usó antes en Firebase, aunque su cuenta se borrara de la app. Elige otro.':String(er.message||er.code)});return}
     await appAlta.delete();
   }else if(old.authEmail){cred={authUid:old.authUid,authEmail:old.authEmail}}
   else{
@@ -1176,7 +1177,7 @@ async function guardarUser(){
     catch(er){await dlg({title:'No se pudo cifrar',msg:'Abre la app con https para poder guardar contraseñas.'});return}
   }
   if(id)sincronizarPersonaDeCuenta(id,{telefono:$('u-tel').value.trim(),correo:$('u-correo').value.trim()});
-  histLog('Cuenta',(id?'Modificada: ':'Nueva: ')+$('u-nombre').value.trim());gs.set('usuarios',id,{usuario:old.usuario||usuario,nombre:$('u-nombre').value.trim()||usuario,...cred,correo:$('u-correo').value.trim().toLowerCase(),telefono:$('u-tel').value.trim(),...(old.creado?{creado:old.creado}:{}),pendiente:!!old.pendiente&&!$('u-activo').checked,
+  histLog('Cuenta',(editId?'Modificada: ':'Nueva: ')+$('u-nombre').value.trim());gs.set('usuarios',id,{usuario:old.usuario||usuario,nombre:$('u-nombre').value.trim()||usuario,...cred,correo:$('u-correo').value.trim().toLowerCase(),telefono:$('u-tel').value.trim(),...(old.creado?{creado:old.creado}:{}),pendiente:!!old.pendiente&&!$('u-activo').checked,
     admin:id==='admin'?true:(self?!!old.admin:(me.admin?$('u-admin').checked:!!old.admin)),activo:id==='admin'?true:(self?old.activo!==false:$('u-activo').checked),permisos:self?(old.permisos||{}):permisos});
   const habil=!!old.pendiente&&$('u-activo').checked,tel=$('u-tel').value.trim(),nom=$('u-nombre').value.trim()||usuario,mail=$('u-correo').value.trim().toLowerCase();
   $('usermodal').classList.add('hide');
@@ -1330,26 +1331,113 @@ gs.sub('proyectos',a=>{
   proyectos=a.sort((x,y)=>(y.creado||0)-(x.creado||0));
   if(me){const v=vista();if(v==='proyectos')pintarProyectos();if(v==='home')pintarHome()}
 });
+let averias=[],proyAbierto=null,proyFotos=[],proyFotosFin=null;
+gs.sub('averias',a=>{
+  averias=a.sort((x,y)=>(y.creado||0)-(x.creado||0));
+  if(me){pintarMenu();const v=vista();if(v==='proyectos')pintarProyectos();if(v==='tablon')pintarTablon();if(v==='home')pintarHome()}
+});
+const averiasAbiertas=()=>averias.filter(x=>x.estado!=='arreglada'&&proyectos.some(p=>p.id===x.proyectoId));
+const nomProy=x=>(proyectos.find(p=>p.id===x.proyectoId)||{}).nombre||'Proyecto';
+// Las fotos van aparte del proyecto y solo se descargan al abrirlo
+function proyFotosCargar(id){
+  if(proyFotosFin)proyFotosFin();
+  proyFotosFin=null;proyFotos=[];
+  const cb=a=>{if(proyAbierto!==id)return;proyFotos=a.filter(x=>x.proyectoId===id).sort((x,y)=>(x.creado||0)-(y.creado||0));if(vista()==='proyectos')pintarProyectos()};
+  if(store.online)proyFotosFin=firebase.firestore().collection('proyectoFotos').where('proyectoId','==',id).onSnapshot(q=>cb(q.docs.map(d=>({...d.data(),id:d.id}))),dbFail);
+  else gs.sub('proyectoFotos',cb);
+}
+function abrirProyecto(id){go('proyectos');proyAbierto=id;proyFotosCargar(id);pintarProyectos();scrollTo(0,0)}
+function cerrarProyecto(){if(proyFotosFin)proyFotosFin();proyFotosFin=null;proyAbierto=null;proyFotos=[]}
+function averiaHtml(x,enlace){
+  const p=proyectos.find(q=>q.id===x.proyectoId)||{};
+  return `<div class="item" style="cursor:default;align-items:flex-start;border-left:5px solid #c0392b"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>⚠️ Avería en ${esc(nomProy(x))}</b><div style="white-space:pre-wrap">${esc(x.texto)}</div><small>${esc(x.autor||'')} · ${x.creado?new Date(x.creado).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'}):''}</small><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${enlace?`<button class="b s" style="padding:4px 10px" onclick="abrirProyecto('${x.proyectoId}')">Ver proyecto</button>`:''}${puedeEditarProy(p)?`<button class="b s" style="padding:4px 10px" onclick="averiaArreglada('${x.id}')">Marcar arreglada</button>`:''}</div></div></div>`;
+}
+function averiaNueva(id){
+  const p=proyectos.find(x=>x.id===id);if(!p)return;
+  ovHtml(`<h2>⚠️ Avisar de una avería</h2><p style="margin:0 0 6px">${esc(p.nombre)}</p>
+    <label>¿Qué falla?</label><textarea id="av-texto" rows="4" maxlength="500" placeholder="Explica qué pasa y desde cuándo"></textarea>
+    <small style="color:#7b6a55">Lo verán todos en Proyectos y en el Tablón, con tu nombre.</small>
+    <div class="bar"><button class="b s" onclick="cerrarOv()">Cancelar</button><button class="b" onclick="averiaEnviar('${id}')">Avisar</button></div>`);
+  $('av-texto').focus();
+}
+async function averiaEnviar(id){
+  const texto=$('av-texto').value.trim();
+  if(!texto){await dlg({title:'Falta la explicación',msg:'Escribe qué falla.'});return}
+  cerrarOv();
+  try{await gs.add('averias',{proyectoId:id,texto,autor:me.nombre||me.usuario,autorId:me.id,estado:'abierta',creado:Date.now()});histLog('Avería',nomProy({proyectoId:id})+': '+texto)}
+  catch(e){dbFail(e);await dlg({title:'No se pudo avisar',msg:String(e.code||e)})}
+}
+async function averiaArreglada(id){
+  const x=averias.find(a=>a.id===id);if(!x||!puedeEditarProy(proyectos.find(p=>p.id===x.proyectoId)||{}))return;
+  if(!await dlg({title:'Marcar arreglada',msg:'La alerta desaparecerá de Proyectos y del Tablón.',ok:'Arreglada',cancel:'Cancelar'}))return;
+  try{await gs.upd('averias',id,{estado:'arreglada',arregladaPor:me.nombre||me.usuario,arreglada:Date.now()});histLog('Avería','Arreglada en '+nomProy(x))}catch(e){dbFail(e)}
+}
+async function proyFotosSubir(inp){
+  const id=proyAbierto,fs=[...inp.files];inp.value='';
+  if(!puedeEditarProy(proyectos.find(p=>p.id===id)||{}))return;
+  for(const f of fs){
+    try{await gs.add('proyectoFotos',{proyectoId:id,v:await leerImagen(f,1200),ancho:50,creado:Date.now()})}
+    catch(e){await dlg({title:'No se pudo añadir la foto',msg:f.name+': '+(e.code||e.message)})}
+  }
+}
+const fotoAncho=n=>Math.min(100,Math.max(20,+n||50));
+async function proyFotoAncho(id,n){try{await gs.upd('proyectoFotos',id,{ancho:fotoAncho(n)})}catch(e){dbFail(e)}}
+async function proyFotoQuitar(id){
+  if(!await dlg({title:'Quitar foto',msg:'Se borrará del proyecto.',ok:'Quitar',cancel:'Cancelar'}))return;
+  try{await gs.del('proyectoFotos',id)}catch(e){dbFail(e)}
+}
+// Carpeta de Drive compartida como «Cualquiera con el enlace»
+function driveId(t){
+  t=String(t||'').trim();
+  const m=t.match(/^https:\/\/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?(?:mobile\/)?folders\/|(?:open|embeddedfolderview)\?(?:[^#]*&)?id=)([\w-]{10,100})(?=$|[?&#\/])/);
+  return m?m[1]:'';
+}
+// Va fuera de proy-body para que no se recargue cada vez que cambia algo del proyecto
+function pintarDrive(id){
+  const c=$('proy-drive');id=/^[\w-]{10,100}$/.test(id||'')?id:'';
+  if((c.dataset.id||'')===id)return;
+  c.dataset.id=id;
+  c.innerHTML=id?`<div class="card"><div class="fl" style="flex-wrap:wrap"><h2 style="font-size:17px;margin:0">📁 Archivos</h2><a class="b s" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="https://drive.google.com/drive/folders/${id}">Abrir en Drive ↗</a></div><iframe src="https://drive.google.com/embeddedfolderview?id=${id}#list" title="Archivos del proyecto en Google Drive" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:420px;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe><small style="color:#7b6a55">Si no se ven los archivos, la carpeta no está compartida como «Cualquiera con el enlace».</small></div>`:'';
+}
+function pintarProyecto(x){
+  pintarDrive(x.driveId);
+  const ed=puedeEditarProy(x),mias=averias.filter(a=>a.proyectoId===x.id),ab=mias.filter(a=>a.estado!=='arreglada'),ar=mias.filter(a=>a.estado==='arreglada');
+  const fotos=proyFotos.filter(f=>imgOk(f.v));
+  $('proy-body').innerHTML=`<div class="card"><div class="fl" style="flex-wrap:wrap"><button class="b s" onclick="go('proyectos')">‹ Proyectos</button><span style="display:flex;gap:6px;flex-wrap:wrap">${ed?`<button class="b s" onclick="editarProyecto('${x.id}')">Editar</button>`:''}<button class="b r" onclick="averiaNueva('${x.id}')">⚠️ Avería</button></span></div>
+    <h2 style="margin:8px 0 4px;overflow-wrap:anywhere">${esc(x.nombre)}</h2><small>${PROY_ESTADOS[x.estado]||PROY_ESTADOS.idea}${x.responsable?' · Responsable: '+esc(x.responsable):''}</small>
+    ${x.descripcion?`<p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0">${esc(x.descripcion)}</p>`:''}</div>
+    ${ab.length?`<div class="card">${ab.map(a=>averiaHtml(a)).join('')}</div>`:''}
+    ${ed||fotos.length?`<div class="card"><div class="fl"><h2 style="font-size:17px;margin:0">📷 Fotos</h2>${ed?`<button class="b" onclick="$('pf-file').click()">＋ Añadir fotos</button><input type="file" id="pf-file" accept="image/*" multiple hidden onchange="proyFotosSubir(this)">`:''}</div>
+      <div style="display:flex;flex-wrap:wrap;margin:0 -6px;align-items:flex-start">${fotos.map(f=>`<div id="pf-${f.id}" style="width:${fotoAncho(f.ancho)}%;box-sizing:border-box;padding:6px"><img src="${f.v}" alt="Foto de ${esc(x.nombre)}" style="display:block;width:100%;border-radius:10px">${ed?`<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><input type="range" min="20" max="100" step="5" value="${fotoAncho(f.ancho)}" aria-label="Tamaño de la foto" style="flex:1;min-width:0;padding:0" oninput="$('pf-${f.id}').style.width=this.value+'%'" onchange="proyFotoAncho('${f.id}',this.value)"><button class="b s" style="padding:2px 9px" aria-label="Quitar foto" onclick="proyFotoQuitar('${f.id}')">✕</button></div>`:''}</div>`).join('')||'<small style="padding:0 6px;color:#7b6a55">Todavía no hay fotos.</small>'}</div></div>`:''}
+    ${ar.length?`<details class="card"><summary style="cursor:pointer;font-weight:700">Averías arregladas (${ar.length})</summary>${ar.map(a=>`<p style="margin:8px 0 0;overflow-wrap:anywhere">${esc(a.texto)}<br><small>Avisó ${esc(a.autor||'')} · Arreglada por ${esc(a.arregladaPor||'')} el ${a.arreglada?new Date(a.arreglada).toLocaleDateString('es-ES'):''}</small></p>`).join('')}</details>`:''}`;
+}
 function pintarProyectos(){
+  if(proyAbierto){const x=proyectos.find(p=>p.id===proyAbierto);if(x)return pintarProyecto(x);cerrarProyecto()}
+  pintarDrive('');
+  const ab=averiasAbiertas();
   const grupos=['marcha','idea','hecho'].map(k=>{
     const L=proyectos.filter(x=>(x.estado||'idea')===k);
-    return L.length?`<div class="card"><h2 style="font-size:17px">${PROY_ESTADOS[k]}</h2>`+L.map(x=>`<div class="item" ${puedeEditarProy(x)?`onclick="editarProyecto('${x.id}')"`:'style="cursor:default"'}><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(x.nombre)}</b>${x.descripcion?`<div style="white-space:pre-wrap">${esc(x.descripcion)}</div>`:''}${x.responsable?`<small>Responsable: ${esc(x.responsable)}</small>`:''}</div></div>`).join('')+'</div>':'';
+    return L.length?`<div class="card"><h2 style="font-size:17px">${PROY_ESTADOS[k]}</h2>`+L.map(x=>`<div class="item" onclick="abrirProyecto('${x.id}')"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${ab.some(a=>a.proyectoId===x.id)?'⚠️ ':''}${esc(x.nombre)}</b>${x.descripcion?`<div style="white-space:pre-wrap">${esc(x.descripcion)}</div>`:''}${x.responsable?`<small>Responsable: ${esc(x.responsable)}</small>`:''}</div><span>›</span></div>`).join('')+'</div>':'';
   }).join('');
-  $('proy-body').innerHTML=`<div class="card"><div class="fl" style="margin:0"><h2 style="margin:0">🛠️ Proyectos</h2><button class="b" onclick="editarProyecto()">＋ Nuevo</button></div></div>`+(grupos||'<div class="card"><p style="margin:0">Todavía no hay proyectos.</p></div>');
+  $('proy-body').innerHTML=`<div class="card"><div class="fl" style="margin:0"><h2 style="margin:0">🛠️ Proyectos</h2>${me.admin?'<button class="b" onclick="editarProyecto()">＋ Nuevo</button>':''}</div></div>`+(ab.length?`<div class="card">${ab.map(a=>averiaHtml(a,1)).join('')}</div>`:'')+(grupos||'<div class="card"><p style="margin:0">Todavía no hay proyectos.</p></div>');
 }
 function editarProyecto(id){
   const x=proyectos.find(p=>p.id===id)||{};
-  if(id&&!puedeEditarProy(x))return;
+  if(id?!puedeEditarProy(x):!me.admin)return;
   ovHtml(`<h2>${id?'Editar proyecto':'Nuevo proyecto'}</h2>
     <label>Nombre</label><input id="pr-nombre" maxlength="80" value="${esc(x.nombre||'')}">
     <label>Descripción</label><textarea id="pr-desc" rows="4" maxlength="1000">${esc(x.descripcion||'')}</textarea>
     <label>Responsable</label><input id="pr-resp" maxlength="80" value="${esc(x.responsable||'')}">
     <label>Estado</label><select id="pr-estado">${Object.entries(PROY_ESTADOS).map(([k,t])=>`<option value="${k}" ${k===(x.estado||'idea')?'selected':''}>${t}</option>`).join('')}</select>
+    <label>Carpeta de Google Drive (opcional)</label><input id="pr-drive" inputmode="url" placeholder="https://drive.google.com/drive/folders/..." value="${x.driveId?'https://drive.google.com/drive/folders/'+esc(x.driveId):''}">
+    <small style="color:#7b6a55">Compártela en Drive como «Cualquiera con el enlace» y «Lector». Cualquiera que tenga el enlace podrá verla.</small>
     <div class="bar"><button class="b s" onclick="cerrarOv()">Cancelar</button>${id?`<button class="b r" onclick="borrarProyecto('${id}')">Eliminar</button>`:''}<button class="b" onclick="guardarProyecto('${id||''}')">Guardar</button></div>`);
 }
 async function guardarProyecto(id){
-  const d={nombre:$('pr-nombre').value.trim(),descripcion:$('pr-desc').value.trim(),responsable:$('pr-resp').value.trim(),estado:$('pr-estado').value};
+  if(id?!puedeEditarProy(proyectos.find(p=>p.id===id)||{}):!me.admin)return;
+  const d={nombre:$('pr-nombre').value.trim(),descripcion:$('pr-desc').value.trim(),responsable:$('pr-resp').value.trim(),estado:$('pr-estado').value,driveId:driveId($('pr-drive').value)};
   if(!d.nombre){await dlg({title:'Falta el nombre',msg:'Escribe el nombre del proyecto.'});return}
+  if($('pr-drive').value.trim()&&!d.driveId){await dlg({title:'Enlace de Drive no válido',msg:'Pega el enlace de una carpeta: empieza por https://drive.google.com/drive/folders/'});return}
   cerrarOv();
   try{
     if(id)await gs.upd('proyectos',id,d);
@@ -1359,8 +1447,14 @@ async function guardarProyecto(id){
 async function borrarProyecto(id){
   const x=proyectos.find(p=>p.id===id);if(!x||!puedeEditarProy(x))return;
   cerrarOv();
-  if(!await dlg({title:'Eliminar proyecto',msg:'Se borrará «'+x.nombre+'».',ok:'Eliminar',cancel:'Cancelar'}))return;
-  try{await gs.del('proyectos',id);histLog('Proyecto','Eliminado: '+x.nombre)}catch(e){dbFail(e)}
+  if(!await dlg({title:'Eliminar proyecto',msg:'Se borrará «'+x.nombre+'», con sus fotos y averías.',ok:'Eliminar',cancel:'Cancelar'}))return;
+  try{
+    for(const n of ['proyectoFotos','averias']){
+      const L=store.online?(await firebase.firestore().collection(n).where('proyectoId','==',id).get()).docs.map(d=>d.id):(await leerCol(n)).filter(a=>a.proyectoId===id).map(a=>a.id);
+      for(const i of L)await gs.del(n,i);
+    }
+    await gs.del('proyectos',id);histLog('Proyecto','Eliminado: '+x.nombre);
+  }catch(e){dbFail(e)}
 }
 
 /* Avisos: mensajes de los administradores que salen arriba en Home hasta una fecha */
@@ -1435,20 +1529,30 @@ const avQuitar=i=>{avB.bloques.splice(i,1);avPintar()};
 const avMover=(i,d)=>{const j=i+d;if(j<0||j>=avB.bloques.length)return;[avB.bloques[i],avB.bloques[j]]=[avB.bloques[j],avB.bloques[i]];avPintar()};
 const avGlobal=v=>{avB.global=v;avPintar()};
 const avPara=(id,v)=>{avB.para=avB.para.filter(x=>x!==id);if(v)avB.para.push(id)};
-function avImg(inp){
-  const f=inp.files[0];inp.value='';if(!f)return;
-  const rd=new FileReader();
-  rd.onerror=()=>dlg({title:'No se pudo leer',msg:'Prueba con otra imagen.'});
-  rd.onload=()=>{const im=new Image();
-    im.onerror=()=>dlg({title:'Imagen no válida',msg:'Elige un archivo de imagen (JPG o PNG).'});
+// Lee una imagen y la reduce para que quepa en la base de datos
+function leerImagen(f,lado){
+  return new Promise((si,no)=>{
+    const u=URL.createObjectURL(f),im=new Image();
+    im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Elige un archivo de imagen (JPG o PNG).'))};
     im.onload=()=>{
-      const L=900,k=Math.min(1,L/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
-      c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
-      const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
-      avB.bloques.push({t:'imagen',v:c.toDataURL('image/jpeg',0.75)});avPintar();
-      const n=document.querySelector('#ovx .card');if(n)n.scrollTop=n.scrollHeight;
-    };im.src=rd.result};
-  rd.readAsDataURL(f);
+      let L=lado,q=0.8,out;
+      do{
+        const k=Math.min(1,L/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));
+        const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+        out=c.toDataURL('image/jpeg',q);L*=0.8;q=Math.max(0.5,q-0.1);
+      }while(out.length>600000&&L>200);
+      URL.revokeObjectURL(u);si(out);
+    };
+    im.src=u;
+  });
+}
+async function avImg(inp){
+  const f=inp.files[0];if(!f)return;
+  try{avB.bloques.push({t:'imagen',v:await leerImagen(f,900)})}
+  catch(e){inp.value='';await dlg({title:'Imagen no válida',msg:e.message});return}
+  avPintar();
+  const n=document.querySelector('#ovx .card');if(n)n.scrollTop=n.scrollHeight;
 }
 async function avGuardar(){
   if(!can('avisos_gestionar'))return;
@@ -1496,11 +1600,12 @@ gs.sub('tablon',a=>{
   if(me&&vista()==='tablon')pintarTablon();
 });
 function pintarTablon(){
-  const g=can('avisos_gestionar');
+  const g=can('avisos_gestionar'),ab=averiasAbiertas();
   const L=[...notas.map(n=>({...n,_n:1})),...avisos.filter(a=>a.global&&!a.quitadoTablon)].sort((x,y)=>(y.creado||0)-(x.creado||0));
   const fecha=ms=>ms?new Date(ms).toLocaleDateString('es-ES'):'';
   $('tab-body').innerHTML=`<div class="card"><div class="fl" style="margin:0"><h2 style="margin:0">📌 Tablón</h2>${g?'<button class="b" onclick="tablonEditor()">＋ Nueva nota</button>':''}</div></div>`+
-    (L.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start">`+L.map(x=>`<div class="card" style="margin:0;border-top:4px solid var(--must)"><div class="fl" style="margin-bottom:4px;align-items:flex-start"><b style="font-size:17px;overflow-wrap:anywhere">${esc(x.titulo||'')}</b></div>${(x.bloques||[]).map(avBloqueHtml).join('')}<div class="fl" style="margin:8px 0 0;flex-wrap:wrap"><small>${x._n?'📝 Nota':'📢 Aviso global'} · ${fecha(x.creado)}</small>${g?`<span style="display:flex;gap:6px"><button class="b s" style="padding:4px 10px" onclick="${x._n?`tablonEditor('${x.id}')`:`avisoEditor('${x.id}')`}">Editar</button><button class="b s" style="padding:4px 10px" onclick="tablonQuitar('${x.id}',${x._n?1:0})">Quitar</button></span>`:''}</div></div>`).join('')+'</div>':'<div class="card"><p style="margin:0">No hay nada en el tablón.</p></div>');
+    (ab.length?`<div class="card">${ab.map(a=>averiaHtml(a,1)).join('')}</div>`:'')+
+    (L.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start">`+L.map(x=>`<div class="card" style="margin:0;border-top:4px solid var(--must)"><div class="fl" style="margin-bottom:4px;align-items:flex-start"><b style="font-size:17px;overflow-wrap:anywhere">${esc(x.titulo||'')}</b></div>${(x.bloques||[]).map(avBloqueHtml).join('')}<div class="fl" style="margin:8px 0 0;flex-wrap:wrap"><small>${x._n?'📝 Nota':'📢 Aviso global'} · ${fecha(x.creado)}</small>${g?`<span style="display:flex;gap:6px"><button class="b s" style="padding:4px 10px" onclick="${x._n?`tablonEditor('${x.id}')`:`avisoEditor('${x.id}')`}">Editar</button><button class="b s" style="padding:4px 10px" onclick="tablonQuitar('${x.id}',${x._n?1:0})">Quitar</button></span>`:''}</div></div>`).join('')+'</div>':ab.length?'':'<div class="card"><p style="margin:0">No hay nada en el tablón.</p></div>');
 }
 async function tablonQuitar(id,esNota){
   if(!can('avisos_gestionar'))return;
@@ -2410,7 +2515,7 @@ async function perEliminar(id){
 }
 function usuariosLista(){
   const L=users.slice().sort((a,b)=>(a.usuario||'').localeCompare(b.usuario||''));
-  ovHtml(`<h2>Usuarios</h2>
+  ovHtml(`<div class="fl" style="flex-wrap:wrap"><h2 style="margin:0">Usuarios</h2>${can('gestionar_usuarios')?'<button class="b" onclick="cerrarOv();editUser()">＋ Añadir usuario</button>':''}</div>
     <small>Pulsa un usuario para editarlo. Su teléfono y su correo se actualizan también en su ficha de Personas.</small>
     <div style="max-height:60vh;overflow:auto;margin-top:8px">${L.map(u=>`<div class="item" style="cursor:pointer" onclick="cerrarOv();editUser('${u.id}')"><div><b>${esc(u.nombre||u.usuario)}</b><br><small>${esc(u.usuario||'')}${u.correo?' · '+esc(u.correo):''}${u.telefono?' · '+esc(u.telefono):''}${u.admin?' · administrador':''}${u.activo===false?' · deshabilitado':''}</small></div><span>›</span></div>`).join('')||'<p>No hay usuarios.</p>'}</div>
     <div class="bar"><button class="b s" onclick="cerrarOv()">Cerrar</button></div>`);
