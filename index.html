@@ -1762,8 +1762,8 @@ function fMarcarVisto(id){const f=fForms.find(x=>x.id===id);if(!f||!me)return;co
 const fPuedeEditar=f=>!!me&&(fEsCreador(f)||!!me.admin||me.id==='admin');
 const fFiltrable=p=>['opcion','curso','escala'].includes(p.tipo);
 const fOpts=p=>p.tipo==='curso'?fCursos(p):p.tipo==='escala'?['1','2','3','4','5']:(p.opciones||[]);
-const PRIV_DEF={condiciones:[{id:'c1',texto:'He leído y acepto la política de privacidad del centro.',activa:true},{id:'c2',texto:'Entiendo que mis respuestas quedarán registradas.',activa:true}],consentimiento:'Acepto que el centro guarde mi nombre, correo y teléfono para gestionar mi cuenta y contactar conmigo. Solo los verá el personal autorizado y se conservan registrados.',privacidad:'Responsable: Departamento de Tecnología del IES Albero. Los datos que facilites se usarán solo para la gestión de este formulario y solo los verá el personal autorizado del centro. Puedes pedir acceso, rectificación o supresión escribiendo al centro.'};
-const privDe=()=>{const s=window.FORM_PUBLICO?(fPub.cfg||{}):cfg;const p=s.priv||{};return{condiciones:Array.isArray(p.condiciones)?p.condiciones:PRIV_DEF.condiciones,privacidad:typeof p.privacidad==='string'?p.privacidad:PRIV_DEF.privacidad,consentimiento:typeof p.consentimiento==='string'?p.consentimiento:PRIV_DEF.consentimiento}};
+const PRIV_DEF={condiciones:[{id:'c2',texto:'Entiendo que mis respuestas quedarán registradas.',activa:true}],consentimiento:'Acepto que el centro guarde mi nombre, correo y teléfono para gestionar mi cuenta y contactar conmigo. Solo los verá el personal autorizado y se conservan registrados.',privacidad:'Responsable: Departamento de Tecnología del IES Albero. Los datos que facilites se usarán solo para la gestión de este formulario y solo los verá el personal autorizado del centro. Puedes pedir acceso, rectificación o supresión escribiendo al centro.'};
+const privDe=()=>{const s=window.FORM_PUBLICO?(fPub.cfg||{}):cfg;const p=s.priv||{};return{condiciones:(Array.isArray(p.condiciones)?p.condiciones:PRIV_DEF.condiciones).filter(c=>c.texto!=='He leído y acepto la política de privacidad del centro.'),privacidad:typeof p.privacidad==='string'?p.privacidad:PRIV_DEF.privacidad,consentimiento:typeof p.consentimiento==='string'?p.consentimiento:PRIV_DEF.consentimiento}};
 const fInicioDef=()=>({intro:'',humano:true,...privDe()});
 const fCursoNiveles=et=>et==='Bachillerato'?['1º','2º']:et==='ESO'?['1º','2º','3º','4º']:[];
 const fPub={f:null,cfg:null,ini:null,a:0,b:0,humano:false,inicioOk:false,condTextos:[]};
@@ -2135,7 +2135,7 @@ function perResolverTutor(txt,selfId){
 }
 
 // ===== Permisos agrupados por sección (desplegables) =====
-const PERM_GRUPOS=[['listados','Listados'],['horarios','Horarios'],['personas','Personas'],['politicas','Políticas y atención']];
+const PERM_GRUPOS=[['listados','Listados'],['horarios','Horarios'],['personas','Personas']];
 function pintarPermisos(u){
   const grupos=PERM_GRUPOS.map(([pre,titulo])=>[titulo,PERMS.filter(([k])=>k.startsWith(pre))]);
   const resto=PERMS.filter(([k])=>!PERM_GRUPOS.some(([pre])=>k.startsWith(pre)));
