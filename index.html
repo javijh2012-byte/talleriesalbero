@@ -132,7 +132,7 @@ html.nuevo .nb.home{display:none}
 html.nuevo .nb.out{font-size:0;padding:10px 12px;gap:0}
 html.nuevo #menu-btn{display:block;border:0;background:none;color:inherit;font-size:24px;line-height:1;cursor:pointer;padding:4px 6px}
 html.nuevo #fecha{display:block;flex:1;text-align:center;font-weight:600;color:var(--dark)}
-html.nuevo #app.conmenu #menu{display:flex;flex-direction:column;gap:2px;position:fixed;left:0;top:var(--alto,64px);bottom:44px;width:220px;overflow-y:auto;background:#fff;border-right:2px solid var(--line);padding:10px 8px;z-index:20}
+html.nuevo #app.conmenu #menu{display:flex;flex-direction:column;gap:2px;position:fixed;left:0;top:var(--alto,64px);bottom:0;width:220px;overflow-y:auto;background:#fff;border-right:2px solid var(--line);padding:10px 8px;z-index:20}
 #menu button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:inherit;text-align:left;font-weight:600;padding:11px 12px;border-radius:10px;cursor:pointer;flex:none}
 #menu button:hover{background:#fbf3dc}
 #menu button.activo{background:#f3e8cc;color:#3e2713}
@@ -179,8 +179,6 @@ html.oscuro .resumen,html.oscuro .widget small{color:#b0b0b0}
   #fecha .larga{display:none}
   #fecha .corta{display:inline}
   html.nuevo #sync{font-size:0;width:11px;height:11px;padding:0;flex:none;border:2px solid rgba(0,0,0,.25);border-radius:50%}
-  #pie-legal{gap:4px 12px!important;padding:7px 6px!important;font-size:11.5px!important}
-  html.nuevo #app.conmenu #menu{bottom:34px}
 }
 </style>
 <script>
@@ -229,7 +227,7 @@ try{ponerDiseno(localStorage.getItem('albero_diseno'))}catch(e){ponerDiseno()}
   <div id="tb-l" class="card tb hide"><button id="l-nueva" class="b" onclick="nuevaLista()">Nueva lista</button><button class="b s" onclick="go('lists')">Guardadas</button><button class="b s" onclick="openSettings()">Ajustes</button></div>
   <div id="tb-e" class="card tb hide"><button class="b" onclick="go('e-fill')">Hacer encuesta</button><button id="e-b-resp" class="b s" onclick="go('e-resp')">Respuestas</button><button id="e-b-edit" class="b s" onclick="go('e-edit')">Preguntas</button></div>
   <div id="tb-h" class="card tb hide"><button class="b" onclick="go('h-lista')">Todos los horarios</button><button id="h-b-new" class="b s hide" onclick="editHorario()">＋ Nuevo horario</button></div>
-  <section id="v-home"><div class="card"><h2>Hola, <span id="h-name"></span><span id="h-punto">.</span></h2><div id="home-cards"></div></div></section>
+  <section id="v-home"><div id="home-avisos"></div><div class="card"><h2>Hola, <span id="h-name"></span><span id="h-punto">.</span></h2><div id="home-cards"></div></div></section>
   <section id="v-lists" class="hide">
     <div class="card"><h2>Listas guardadas</h2><input id="lb-busq" type="search" placeholder="Buscar por concepto, curso, departamento o fecha" oninput="renderListas()" autocomplete="off" style="margin-bottom:10px"><div id="lists"></div></div>
   </section>
@@ -279,6 +277,8 @@ try{ponerDiseno(localStorage.getItem('albero_diseno'))}catch(e){ponerDiseno()}
   <section id="v-f-resp" class="hide"><div id="f-resp-body"></div></section>
   <section id="v-h-lista" class="hide"><div class="card"><h2>Horarios</h2><input id="h-q" placeholder="Buscar profesor o grupo" oninput="hQ=this.value;pintarHLista()"></div><div id="h-lista-res"></div></section>
   <section id="v-h-ver" class="hide"><div id="h-ver-body"></div></section>
+  <section id="v-tablon" class="hide"><div id="tab-body"></div></section>
+
   <section id="v-proyectos" class="hide"><div id="proy-body"></div></section>
 
   <section id="v-propuestas" class="hide"><div id="prop-body"></div></section>
@@ -617,7 +617,7 @@ async function pedirAdmin(){
 }
 
 /* ---------- Navegación ---------- */
-const VIEWS=['home','lists','create','detail','e-fill','e-resp','e-edit','propuestas','admin','h-lista','h-ver','f-inicio','f-edit','f-resp','per','chat','prop','proyectos'];
+const VIEWS=['home','lists','create','detail','e-fill','e-resp','e-edit','propuestas','admin','h-lista','h-ver','f-inicio','f-edit','f-resp','per','chat','prop','proyectos','tablon'];
 const gate=v=>(['lists','create','detail'].includes(v)&&!(appOn('listados')&&can('listados')))||(v.startsWith('e-')&&!(appOn('encuestas')&&can('encuestas')))||(v.startsWith('h-')&&!appOn('horarios'));
 function go(v){
   if(me&&gate(v))v='home';
@@ -631,7 +631,7 @@ function go(v){
   if(v.startsWith('e-')){$('e-b-resp').classList.toggle('hide',!can('ver_respuestas'));$('e-b-edit').classList.toggle('hide',!can('editar_preguntas'))}
   if(v==='h-lista')pintarHLista();if(v==='h-ver')pintarHVer();
   if(v==='f-inicio')pintarFInicio();if(v==='f-edit')pintarFEditor();if(v==='f-resp')pintarFResp();
-  if(v==='home')pintarHome();if(v==='proyectos')pintarProyectos();if(v==='per')pintarPer();if(v==='chat')pintarChat();if(v==='prop')pintarProp();if(v==='propuestas')pintarProp();if(v==='admin')pintarAdmin();if(v==='e-fill')pintarForm();if(v==='e-resp')pintarResp();if(v==='e-edit')pintarPreg();
+  if(v==='home')pintarHome();if(v==='proyectos')pintarProyectos();if(v==='tablon')pintarTablon();if(v==='per')pintarPer();if(v==='chat')pintarChat();if(v==='prop')pintarProp();if(v==='propuestas')pintarProp();if(v==='admin')pintarAdmin();if(v==='e-fill')pintarForm();if(v==='e-resp')pintarResp();if(v==='e-edit')pintarPreg();
   cerrarMenu();pintarMenu();
 }
 let logoNuevo='';
@@ -941,7 +941,7 @@ function pintarFirmas(l){
 }
 
 /* ---------- Usuarios, apps y encuestas ---------- */
-const PERMS=[['listados','Listados: usar (ver, marcar y rellenar las listas a las que tiene acceso)'],['listados_editar','Listados: crear y editar (listas, columnas y ajustes)'],['listados_eliminar','Listados: eliminar listas'],['listados_enlaces','Listados: gestionar enlaces compartidos'],['encuestas','Encuestas: usar (responder y ver el historial)'],['encuestas_editar','Encuestas: crear y editar preguntas'],['encuestas_eliminar','Encuestas: eliminar respuestas'],['horarios_editar','Horarios: crear, editar y eliminar'],['gestionar_propuestas','Ver y gestionar propuestas'],['gestionar_usuarios','Gestionar usuarios'],['gestionar_apps','Activar/desactivar apps y ajustes de Encuestas'],['privacidad_editar','Privacidad y consentimientos: editar los textos de todos los formularios'],['formularios_eliminar','Formularios: eliminar respuestas'],['politicas_editar','Políticas y atención: editar los textos de privacidad, cookies y atención al usuario'],['personas_editar','Personas: crear y editar datos (los datos privados solo los ven administradores y profesores)']];
+const PERMS=[['listados','Listados: usar (ver, marcar y rellenar las listas a las que tiene acceso)'],['listados_editar','Listados: crear y editar (listas, columnas y ajustes)'],['avisos_gestionar','Avisos y tablón: crear, editar y eliminar avisos en Home y notas en el tablón'],['listados_eliminar','Listados: eliminar listas'],['listados_enlaces','Listados: gestionar enlaces compartidos'],['encuestas','Encuestas: usar (responder y ver el historial)'],['encuestas_editar','Encuestas: crear y editar preguntas'],['encuestas_eliminar','Encuestas: eliminar respuestas'],['horarios_editar','Horarios: crear, editar y eliminar'],['gestionar_propuestas','Ver y gestionar propuestas'],['gestionar_usuarios','Gestionar usuarios'],['gestionar_apps','Activar/desactivar apps y ajustes de Encuestas'],['privacidad_editar','Privacidad y consentimientos: editar los textos de todos los formularios'],['formularios_eliminar','Formularios: eliminar respuestas'],['personas_editar','Personas: crear y editar datos (los datos privados solo los ven administradores y profesores)']];
 const TIPOS={texto:'Texto',numero:'Número',test:'Test (una sola opción)',multiple:'Varias opciones',correo:'Correo @iesalbero.es',curso:'Curso y grupo'};
 const ALIAS={editar_columnas:'listados_editar',ajustes_listados:'listados_editar',eliminar_listas:'listados_eliminar',ver_respuestas:'encuestas',editar_preguntas:'encuestas_editar',eliminar_respuestas:'encuestas_eliminar'};
 const canon=p=>ALIAS[p]||p;
@@ -981,7 +981,7 @@ gs.sub('preguntas',a=>{preguntas=a.sort((x,y)=>(x.orden||0)-(y.orden||0));if(me&
 gs.sub('respuestas',a=>{respuestas=a.sort((x,y)=>(y.creado||0)-(x.creado||0));if(me&&vista()==='e-resp')pintarResp()});
 
 function secciones(){
-  const c=[];
+  const c=[['📌','Tablón',"go('tablon')",0,'tablon']];
   if(appOn('listados')&&can('listados'))c.push(['📋','Listados',"go('lists')",0,'listados']);
   c.push(['🛠️','Proyectos',"go('proyectos')",0,'proyectos']);
   if(appOn('encuestas')&&can('encuestas'))c.push(['❓','Encuestas',"go('e-fill')",0,'encuestas']);
@@ -994,7 +994,7 @@ function secciones(){
 }
 const propPendientes=()=>can('gestionar_propuestas')?propuestas.filter(x=>x.estado!=='hecha').length:0;
 const cuentasPendientes=()=>can('gestionar_usuarios')?users.filter(u=>u.pendiente).length:0;
-const seccionDe=v=>['lists','create','detail'].includes(v)?'listados':v.startsWith('e-')?'encuestas':v.startsWith('f-')?'formularios':v.startsWith('h-')?'horarios':v.startsWith('prop')?'propuestas':({home:'casa',per:'personas',proyectos:'proyectos',chat:'chat',admin:'ajustes'})[v];
+const seccionDe=v=>['lists','create','detail'].includes(v)?'listados':v.startsWith('e-')?'encuestas':v.startsWith('f-')?'formularios':v.startsWith('h-')?'horarios':v.startsWith('prop')?'propuestas':({home:'casa',per:'personas',proyectos:'proyectos',tablon:'tablon',chat:'chat',admin:'ajustes'})[v];
 function pintarMenu(){
   $('app').classList.toggle('conmenu',!!me);
   if(!me){$('menu').innerHTML='';return}
@@ -1042,6 +1042,7 @@ function widgetsHtml(){
   return `<div class="widgets">${w.join('')}</div>`;
 }
 function pintarHome(){
+  $('home-avisos').innerHTML=avisosHomeHtml();
   if(document.documentElement.classList.contains('nuevo')){
     $('h-name').textContent=(me.nombre||me.usuario).split(' ')[0];
     const h=new Date().getHours(),av=[],nf=fNuevasTotal(),cp=cuentasPendientes(),pp=propPendientes();
@@ -1074,12 +1075,12 @@ function pintarAdmin(){
     <label>Repite la contraseña nueva</label><input id="m-rep" type="password" autocomplete="new-password">
     <button class="b" style="margin-top:12px;width:100%" onclick="cambiarPass()">Cambiar contraseña</button>`]);
   if(me.admin)S.push(['listas_adm','📋','Listas y creadores',listasAdminHtml()]);
+  if(can('avisos_gestionar'))S.push(['avisos','📣','Avisos',avisosAdminHtml()]);
   if(me.admin)S.push(['copia','💾','Copia de seguridad',`<small style="color:#6b5a45">Descarga un archivo con los listados, encuestas, formularios y sus respuestas, personas, horarios, propuestas, ajustes, conversaciones (solo el primer mensaje), historial, usuarios (sin contraseñas) y solicitudes. Guárdalo en un sitio seguro: contiene datos personales.</small>
     <button id="copia-btn" class="b" style="width:100%;margin-top:8px" onclick="copiaDescargar()">⬇ Descargar copia de seguridad</button>
     <label class="b s" style="display:block;text-align:center;margin-top:8px;cursor:pointer">⬆ Restaurar desde una copia<input type="file" accept=".json,application/json" class="hide" onchange="copiaRestaurar(this)"></label>`]);
   if(can('privacidad_editar'))S.push(['priv','🔒','Privacidad y consentimientos',privAdminHtml()]);
   if(can('gestionar_usuarios'))S.push(['solic','🔐','Solicitudes',solicHtml()]);
-  if(can('politicas_editar'))S.push(['pol','📜','Políticas y atención',polAdminHtml()]);
   if(can('gestionar_usuarios'))S.push(['hist','📋','Historial',histHtml()]);
   S.push(['listados','📋','Listados','<button class="b s" style="width:100%;margin-top:4px" onclick="openSettings()">Abrir ajustes de Listados</button>']);
   if(can('gestionar_apps'))S.push(['enc','❓','Encuestas',`<label>Título de la encuesta</label><input id="e-titulo" value="${esc(cfg.enc_titulo||'')}"><label>Mensaje al terminar</label><input id="e-gracias" value="${esc(cfg.enc_gracias||'')}"><button class="b" style="margin-top:12px;width:100%" onclick="guardarEnc()">Guardar</button>`]);
@@ -1088,7 +1089,7 @@ function pintarAdmin(){
     <label class="ck"><input type="checkbox" ${appOn('horarios')?'checked':''} onchange="setApp('horarios',this.checked)"> Horarios activada</label>`]);
   $('admin-body').innerHTML=S.map(([k,e,t,h])=>`<details class="acc" ${accOpen.has(k)?'open':''} ontoggle="togAcc('${k}',this.open)"><summary><span>${e}</span>${t}</summary><div class="accb">${h}</div></details>`).join('');
 }
-const COPIA_COLS=['listas','preguntas','respuestas','formularios','formRespuestas','solicitudes','usuariosArchivo','personas','horarios','propuestas','proyectos','config','hilos','mensajes','historial'];
+const COPIA_COLS=['listas','preguntas','respuestas','formularios','formRespuestas','solicitudes','usuariosArchivo','personas','horarios','propuestas','proyectos','avisos','tablon','config','hilos','mensajes','historial'];
 async function leerCol(n){
   if(store.online){const s=await firebase.firestore().collection(n).get();return s.docs.map(d=>({...d.data(),id:d.id}))}
   try{return JSON.parse(localStorage.getItem('albero_'+n)||'[]')}catch(e){return[]}
@@ -1224,8 +1225,7 @@ function mensajeEnvio({titulo,texto,telefono,correo,asunto}){
 function solicHtml(){
   const pend=users.filter(u=>u.pendiente);
   const bloqueP=pend.length?`<b style="display:block;margin:4px 0 6px">Cuentas nuevas por activar</b>`+pend.map(u=>`<div class="item" onclick="editUser('${u.id}')"><div><b>${esc(u.nombre||u.usuario)}</b><br><small>${esc(u.usuario)} · ${esc(u.correo||'')} · ${esc(u.telefono||'')}</small></div><span>›</span></div>`).join(''):'';
-  const bloqueM=mensajesAtHtml();
-  return (bloqueP+bloqueM)||'<small style="color:#7b6a55">No hay solicitudes pendientes.</small>';
+  return bloqueP||'<small style="color:#7b6a55">No hay solicitudes pendientes.</small>';
 }
 /* Preguntas */
 $('q-tipo').innerHTML=Object.entries(TIPOS).map(([k,t])=>`<option value="${k}">${t}</option>`).join('');
@@ -1361,6 +1361,155 @@ async function borrarProyecto(id){
   cerrarOv();
   if(!await dlg({title:'Eliminar proyecto',msg:'Se borrará «'+x.nombre+'».',ok:'Eliminar',cancel:'Cancelar'}))return;
   try{await gs.del('proyectos',id);histLog('Proyecto','Eliminado: '+x.nombre)}catch(e){dbFail(e)}
+}
+
+/* Avisos: mensajes de los administradores que salen arriba en Home hasta una fecha */
+let avisos=[],avB=null;
+const hoyISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fechaES=iso=>{const [y,m,d]=String(iso||'').split('-');return d?+d+'/'+ +m+'/'+y:''};
+const avActivo=a=>(a.hasta||'')>=hoyISO();
+const urlOk=u=>/^https?:\/\/[^\s"'<>]+$/i.test(u||'');
+const imgOk=u=>/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(u||'');
+gs.sub('avisos',a=>{
+  avisos=a.sort((x,y)=>(y.creado||0)-(x.creado||0));
+  if(me){const v=vista();if(v==='home')pintarHome();if(v==='tablon')pintarTablon();if(v==='admin'&&!(document.activeElement&&document.activeElement.closest('#admin-body')))pintarAdmin()}
+});
+function avBloqueHtml(b){
+  if(b.t==='texto')return `<p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0">${esc(b.v||'')}</p>`;
+  if(b.t==='imagen')return imgOk(b.v)?`<img src="${b.v}" alt="" style="display:block;max-width:100%;border-radius:10px;margin:8px 0">`:'';
+  if(b.t==='enlace')return urlOk(b.url)?`<p style="margin:6px 0"><a href="${esc(b.url)}" target="_blank" rel="noopener noreferrer" style="color:inherit;font-weight:700;text-decoration:underline">${esc(b.txt||b.url)} ↗</a></p>`:'';
+  if(b.t==='numero')return `<div style="display:flex;align-items:baseline;gap:10px;margin:6px 0;flex-wrap:wrap"><span style="font-size:34px;font-weight:800">${esc(b.v||'')}</span><span>${esc(b.etq||'')}</span></div>`;
+  return '';
+}
+function avisosHomeHtml(){
+  if(!me)return '';
+  const L=avisos.filter(a=>avActivo(a)&&(a.global||(a.para||[]).includes(me.id)));
+  return [...L.filter(a=>!a.global),...L.filter(a=>a.global)].map(a=>`<div class="card aviso"><div class="fl" style="margin-bottom:4px;align-items:flex-start"><b style="font-size:18px;overflow-wrap:anywhere">${esc(a.titulo||'')}</b><small style="flex:none">${a.global?'📢 Para todos':'📌 Para ti'}</small></div>${(a.bloques||[]).map(avBloqueHtml).join('')}</div>`).join('');
+}
+function avisosAdminHtml(){
+  const L=avisos.slice().sort((a,b)=>avActivo(b)-avActivo(a)||(b.creado||0)-(a.creado||0));
+  return `<button class="b" onclick="avisoEditor()">＋ Nuevo aviso</button><div style="margin-top:10px">`+(L.map(a=>`<div class="item" onclick="avisoEditor('${a.id}')" style="${avActivo(a)?'':'opacity:.6'}"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(a.titulo||'(sin título)')}</b><small>${a.global?'Para todos':(a.para||[]).length+(((a.para||[]).length===1)?' usuario':' usuarios')} · ${avActivo(a)?'hasta el '+fechaES(a.hasta):'Caducado'}</small></div></div>`).join('')||'<small style="color:#7b6a55">Todavía no hay avisos.</small>')+'</div>';
+}
+function avisoEditor(id){
+  if(!can('avisos_gestionar'))return;
+  const x=avisos.find(a=>a.id===id);
+  avB=x?JSON.parse(JSON.stringify(x)):{titulo:'',bloques:[{t:'texto',v:''}],global:true,para:[],hasta:''};
+  avB.col='avisos';avB.bloques=avB.bloques||[];avB.para=avB.para||[];
+  avPintar();
+}
+function tablonEditor(id){
+  if(!can('avisos_gestionar'))return;
+  const x=notas.find(a=>a.id===id);
+  avB=x?JSON.parse(JSON.stringify(x)):{titulo:'',bloques:[{t:'texto',v:''}]};
+  avB.col='tablon';avB.bloques=avB.bloques||[];avB.para=[];avB.global=true;
+  avPintar();
+}
+function avBloqueEd(k,i){
+  const mov=`<span style="display:flex;gap:4px"><button class="b s" style="padding:2px 9px" onclick="avMover(${i},-1)" ${i?'':'disabled'}>↑</button><button class="b s" style="padding:2px 9px" onclick="avMover(${i},1)" ${i<avB.bloques.length-1?'':'disabled'}>↓</button><button class="b s" style="padding:2px 9px" onclick="avQuitar(${i})">✕</button></span>`;
+  const nom={texto:'Texto',imagen:'Imagen',enlace:'Enlace',numero:'Número'}[k.t];
+  let cuerpo='';
+  if(k.t==='texto')cuerpo=`<textarea rows="3" oninput="avB.bloques[${i}].v=this.value">${esc(k.v||'')}</textarea>`;
+  if(k.t==='imagen')cuerpo=imgOk(k.v)?`<img src="${k.v}" alt="" style="max-width:100%;max-height:140px;border-radius:8px">`:'<small>Imagen no válida</small>';
+  if(k.t==='enlace')cuerpo=`<input placeholder="Texto del enlace" maxlength="100" value="${esc(k.txt||'')}" oninput="avB.bloques[${i}].txt=this.value"><input placeholder="https://..." inputmode="url" value="${esc(k.url||'')}" oninput="avB.bloques[${i}].url=this.value" style="margin-top:6px">`;
+  if(k.t==='numero')cuerpo=`<input placeholder="Número o cifra (ej. 125 €)" maxlength="30" value="${esc(k.v||'')}" oninput="avB.bloques[${i}].v=this.value"><input placeholder="Qué significa (ej. recaudado)" maxlength="80" value="${esc(k.etq||'')}" oninput="avB.bloques[${i}].etq=this.value" style="margin-top:6px">`;
+  return `<div style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px"><div class="fl" style="margin-bottom:4px"><b style="font-size:13px">${nom}</b>${mov}</div>${cuerpo}</div>`;
+}
+function avPintar(){
+  const b=avB,sc=document.querySelector('#ovx .card'),pos=sc?sc.scrollTop:0;
+  const us=users.filter(u=>!u.pendiente).sort((p,q)=>(p.nombre||p.usuario||'').localeCompare(q.nombre||q.usuario||'','es'));
+  ovHtml(`<h2>${b.col==='tablon'?(b.id?'Editar nota':'Nueva nota'):(b.id?'Editar aviso':'Nuevo aviso')}</h2>
+    <label>Título</label><input maxlength="100" value="${esc(b.titulo||'')}" oninput="avB.titulo=this.value">
+    <label>Contenido</label>${b.bloques.map(avBloqueEd).join('')}
+    <div class="fl" style="gap:6px;flex-wrap:wrap;justify-content:flex-start"><button class="b s" onclick="avAnadir('texto')">＋ Texto</button><button class="b s" onclick="$('av-file').click()">＋ Imagen</button><button class="b s" onclick="avAnadir('enlace')">＋ Enlace</button><button class="b s" onclick="avAnadir('numero')">＋ Número</button></div>
+    <input type="file" id="av-file" accept="image/*" hidden onchange="avImg(this)">
+    ${b.col==='tablon'?'<small style="color:#7b6a55">La nota se verá en el Tablón, para todos, hasta que un administrador la quite. No sale en Home.</small>':`
+    <label>Para quién</label>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600;color:inherit"><input type="checkbox" style="width:22px;flex:none" ${b.global?'checked':''} onchange="avGlobal(this.checked)"> Para todos (aviso global)</label>
+    ${b.global?'':`<div style="max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px;margin-top:6px">${us.map(u=>`<label style="display:flex;gap:8px;align-items:center;padding:3px 0;color:inherit"><input type="checkbox" style="width:22px;flex:none" ${b.para.includes(u.id)?'checked':''} onchange="avPara('${u.id}',this.checked)"> ${esc(u.nombre||u.usuario)}</label>`).join('')}</div>`}
+    <label>Se muestra hasta el día (incluido)</label><input type="date" min="${hoyISO()}" value="${esc(b.hasta||'')}" onchange="avB.hasta=this.value">`}
+    <div class="bar"><button class="b s" onclick="cerrarOv()">Cancelar</button>${b.id?`<button class="b r" onclick="avBorrar()">Eliminar</button>`:''}<button class="b" onclick="avGuardar()">Guardar</button></div>`);
+  const n=document.querySelector('#ovx .card');if(n)n.scrollTop=pos;
+}
+const avAnadir=t=>{avB.bloques.push(t==='enlace'?{t,txt:'',url:''}:t==='numero'?{t,v:'',etq:''}:{t,v:''});avPintar();const n=document.querySelector('#ovx .card');if(n)n.scrollTop=n.scrollHeight};
+const avQuitar=i=>{avB.bloques.splice(i,1);avPintar()};
+const avMover=(i,d)=>{const j=i+d;if(j<0||j>=avB.bloques.length)return;[avB.bloques[i],avB.bloques[j]]=[avB.bloques[j],avB.bloques[i]];avPintar()};
+const avGlobal=v=>{avB.global=v;avPintar()};
+const avPara=(id,v)=>{avB.para=avB.para.filter(x=>x!==id);if(v)avB.para.push(id)};
+function avImg(inp){
+  const f=inp.files[0];inp.value='';if(!f)return;
+  const rd=new FileReader();
+  rd.onerror=()=>dlg({title:'No se pudo leer',msg:'Prueba con otra imagen.'});
+  rd.onload=()=>{const im=new Image();
+    im.onerror=()=>dlg({title:'Imagen no válida',msg:'Elige un archivo de imagen (JPG o PNG).'});
+    im.onload=()=>{
+      const L=900,k=Math.min(1,L/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+      c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+      const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+      avB.bloques.push({t:'imagen',v:c.toDataURL('image/jpeg',0.75)});avPintar();
+      const n=document.querySelector('#ovx .card');if(n)n.scrollTop=n.scrollHeight;
+    };im.src=rd.result};
+  rd.readAsDataURL(f);
+}
+async function avGuardar(){
+  if(!can('avisos_gestionar'))return;
+  const b=avB,err=m=>dlg({title:'Revisa el aviso',msg:m});
+  const bloques=[];
+  for(const k of b.bloques){
+    if(k.t==='texto'){if((k.v||'').trim())bloques.push({t:'texto',v:k.v.trim()})}
+    else if(k.t==='imagen'){if(imgOk(k.v))bloques.push({t:'imagen',v:k.v})}
+    else if(k.t==='enlace'){
+      if(!(k.url||'').trim()&&!(k.txt||'').trim())continue;
+      const u=(k.url||'').trim();
+      if(!urlOk(u)){await err('El enlace debe empezar por http:// o https://');return}
+      bloques.push({t:'enlace',txt:(k.txt||'').trim(),url:u});
+    }
+    else if(k.t==='numero'){if((k.v||'').trim())bloques.push({t:'numero',v:k.v.trim(),etq:(k.etq||'').trim()})}
+  }
+  const titulo=(b.titulo||'').trim();
+  if(!titulo&&!bloques.length){await err('Escribe un título o algún contenido.');return}
+  const tab=b.col==='tablon';
+  if(!tab){
+    if(!b.hasta){await err('Elige hasta qué día se muestra el aviso.');return}
+    if(b.hasta<hoyISO()){await err('Esa fecha ya ha pasado.');return}
+    if(!b.global&&!b.para.length){await err('Elige al menos un usuario, o márcalo para todos.');return}
+  }
+  const d=tab?{titulo,bloques}:{titulo,bloques,global:!!b.global,para:b.global?[]:b.para,hasta:b.hasta};
+  if(JSON.stringify(d).length>900000){await err('El aviso pesa demasiado. Quita alguna imagen.');return}
+  cerrarOv();
+  try{
+    if(b.id)await gs.upd(b.col,b.id,d);
+    else{await gs.add(b.col,{...d,creadoPor:me.id,creado:Date.now()});histLog(tab?'Tablón':'Aviso','Nuevo: '+(titulo||'(sin título)')+(tab?'':d.global?' (para todos)':' (para '+d.para.length+')'))}
+  }catch(e){dbFail(e)}
+}
+async function avBorrar(){
+  const b=avB;if(!b||!b.id||!can('avisos_gestionar'))return;
+  cerrarOv();
+  const tab=b.col==='tablon';
+  if(!await dlg({title:tab?'Eliminar nota':'Eliminar aviso',msg:tab?'Desaparecerá del tablón.':'Dejará de verse para todos, también en el tablón.',ok:'Eliminar',cancel:'Cancelar'}))return;
+  try{await gs.del(b.col,b.id);histLog(tab?'Tablón':'Aviso','Eliminado: '+(b.titulo||''))}catch(e){dbFail(e)}
+}
+
+/* Tablón: notas para todos y avisos globales, hasta que un administrador los quite */
+let notas=[];
+gs.sub('tablon',a=>{
+  notas=a.sort((x,y)=>(y.creado||0)-(x.creado||0));
+  if(me&&vista()==='tablon')pintarTablon();
+});
+function pintarTablon(){
+  const g=can('avisos_gestionar');
+  const L=[...notas.map(n=>({...n,_n:1})),...avisos.filter(a=>a.global&&!a.quitadoTablon)].sort((x,y)=>(y.creado||0)-(x.creado||0));
+  const fecha=ms=>ms?new Date(ms).toLocaleDateString('es-ES'):'';
+  $('tab-body').innerHTML=`<div class="card"><div class="fl" style="margin:0"><h2 style="margin:0">📌 Tablón</h2>${g?'<button class="b" onclick="tablonEditor()">＋ Nueva nota</button>':''}</div></div>`+
+    (L.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start">`+L.map(x=>`<div class="card" style="margin:0;border-top:4px solid var(--must)"><div class="fl" style="margin-bottom:4px;align-items:flex-start"><b style="font-size:17px;overflow-wrap:anywhere">${esc(x.titulo||'')}</b></div>${(x.bloques||[]).map(avBloqueHtml).join('')}<div class="fl" style="margin:8px 0 0;flex-wrap:wrap"><small>${x._n?'📝 Nota':'📢 Aviso global'} · ${fecha(x.creado)}</small>${g?`<span style="display:flex;gap:6px"><button class="b s" style="padding:4px 10px" onclick="${x._n?`tablonEditor('${x.id}')`:`avisoEditor('${x.id}')`}">Editar</button><button class="b s" style="padding:4px 10px" onclick="tablonQuitar('${x.id}',${x._n?1:0})">Quitar</button></span>`:''}</div></div>`).join('')+'</div>':'<div class="card"><p style="margin:0">No hay nada en el tablón.</p></div>');
+}
+async function tablonQuitar(id,esNota){
+  if(!can('avisos_gestionar'))return;
+  const x=(esNota?notas:avisos).find(a=>a.id===id);if(!x)return;
+  if(!await dlg({title:'Quitar del tablón',msg:esNota?'Se borrará la nota «'+(x.titulo||'')+'».':'El aviso dejará de verse en el tablón. En Home seguirá hasta su fecha.',ok:'Quitar',cancel:'Cancelar'}))return;
+  try{
+    if(esNota)await gs.del('tablon',id);else await gs.upd('avisos',id,{quitadoTablon:true});
+    histLog('Tablón','Quitado: '+(x.titulo||''));
+  }catch(e){dbFail(e)}
 }
 
 gs.sub('propuestas',a=>{
@@ -1802,101 +1951,6 @@ async function fEliminarResp(id){
 // ===== Carga de librerías externas solo cuando hacen falta =====
 const libs={};
 function cargarLib(url){return libs[url]||(libs[url]=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=url;s.onload=ok;s.onerror=()=>{delete libs[url];ko(new Error('No se pudo cargar una librería necesaria. Revisa la conexión.'))};document.head.appendChild(s)}))}
-
-// ===== Atención al usuario, políticas y pie de página =====
-const POL_DEF={
-  privacidad:`POLÍTICA DE PRIVACIDAD (borrador)
-
-1. Responsable del tratamiento
-El responsable es el Departamento de Tecnología del IES Albero (Alcalá de Guadaíra). Para cualquier cuestión sobre protección de datos puedes usar el apartado "Solicitar ayuda" de esta aplicación.
-
-2. Finalidad
-Los datos se tratan para gestionar la aplicación del taller: listados de alumnado, horarios, formularios y sus respuestas, fichas de personas, tarjetas de pase y atención a las solicitudes de ayuda.
-
-3. Base jurídica
-El tratamiento se basa en el cumplimiento de la función educativa del centro y, cuando se recoge un dato mediante un formulario o una casilla de aceptación, en el consentimiento que la persona otorga al enviarlo.
-
-4. Datos que se tratan
-Nombre y apellidos, curso, tutor, correo y teléfono, foto, DNI, datos de madres, padres o tutores legales (nombre, teléfono, correo y dirección), y datos de acceso a la aplicación (nombre de usuario y contraseña cifrada). No se tratan datos de salud en esta aplicación.
-
-5. Destinatarios
-Solo el personal autorizado del centro puede acceder a los datos, según su función. Los servicios tecnológicos que sostienen la aplicación (Google, para la base de datos, la autenticación; GitHub, para el alojamiento) tratan datos por cuenta del centro. Pueden darse transferencias internacionales amparadas por las garantías de la Unión Europea.
-
-6. Plazo de conservación
-Los datos se conservan mientras dure la relación con el centro y el tiempo que exijan las obligaciones legales. Las cuentas dadas de baja y los datos que ya no sean necesarios se eliminan.
-
-7. Derechos
-Puedes pedir acceso, rectificación, supresión, limitación del tratamiento, oposición y portabilidad de tus datos escribiendo al centro. Si consideras que no se atiende bien tu solicitud, puedes presentar una reclamación ante la Agencia Española de Protección de Datos (www.aepd.es).
-
-8. Menores de edad
-Si la persona titular de los datos es menor de 14 años, el consentimiento lo dan sus padres, madres o tutores legales.
-
-9. Seguridad
-Las contraseñas se guardan cifradas y no pueden ser leídas por nadie. El acceso a los datos está limitado según el rol de cada persona.
-
-10. Cambios
-Esta política puede actualizarse. La versión vigente es la que aparece en la aplicación.`,
-  cookies:`POLÍTICA DE COOKIES (borrador)
-
-Esta aplicación no utiliza cookies publicitarias ni de seguimiento.
-
-Sí guarda datos en el propio navegador (almacenamiento local y de sesión) para mantener la sesión iniciada, recordar la configuración y que la aplicación funcione. Firebase Authentication también guarda en el navegador la información de la sesión. Estos datos se usan solo para el funcionamiento de la aplicación.
-
-Se cargan algunas librerías y tipografías desde servicios externos (Google y cdnjs). Esos servicios pueden recibir la dirección IP del navegador al cargarlas.
-
-Puedes borrar estos datos desde la configuración de tu navegador. Al hacerlo, es posible que tengas que volver a iniciar sesión.`,
-  atencion:`Si tienes algún problema con la aplicación (acceso, contraseña, un dato, una propuesta...), pulsa "Solicitar ayuda". Escribe tu nombre y tu contacto y el administrador te responderá lo antes posible.`
-};
-const polDe=k=>(cfg.pol&&typeof cfg.pol[k]==='string'&&cfg.pol[k].trim())?cfg.pol[k]:POL_DEF[k];
-let mensajesAt=[];
-function pieLegalHtml(){
-  return `<footer id="pie-legal" style="position:fixed;left:0;right:0;bottom:0;z-index:55;background:#fff;border-top:3px solid var(--must);padding:8px 12px;text-align:center;font-size:13px;color:var(--dark);display:flex;gap:10px 18px;justify-content:center;align-items:center;flex-wrap:wrap;box-shadow:0 -2px 8px rgba(62,39,19,.08)"><a href="#" style="color:var(--brown);font-weight:600;text-decoration:none" onclick="event.preventDefault();ayudaSolicitar()">Solicitar ayuda</a><a href="#" style="color:var(--brown);font-weight:600;text-decoration:none" onclick="event.preventDefault();verPolitica('privacidad')">Política de privacidad</a><a href="#" style="color:var(--brown);font-weight:600;text-decoration:none" onclick="event.preventDefault();verPolitica('cookies')">Política de cookies</a></footer>`;
-}
-function verPolitica(k){
-  const t=k==='cookies'?'Política de cookies':'Política de privacidad';
-  ovHtml(`<h2>${t}</h2><div style="white-space:pre-wrap;line-height:1.5">${esc(polDe(k))}</div><div class="bar"><button class="b s" onclick="cerrarOv()">Cerrar</button></div>`);
-}
-function secAtencionAbrir(){
-  ovHtml(`<h2>Servicio de atención al usuario</h2><p style="white-space:pre-wrap;margin:0 0 8px">${esc(polDe('atencion'))}</p>
-  <label>Nombre y apellidos</label><input id="at-nom" autocomplete="name">
-  <label>Teléfono o correo para responderte</label><input id="at-con" autocomplete="email">
-  <label>Tipo de problema</label><select id="at-tipo"><option>Acceso a la app</option><option>Contraseña o código</option><option>Datos personales</option><option>Otro</option></select>
-  <label>Describe el problema</label><textarea id="at-txt" rows="4"></textarea>
-  <div class="bar"><button class="b s" onclick="cerrarOv()">Cancelar</button><button class="b" onclick="atencionEnviar()">Enviar</button></div>`);
-}
-async function atencionEnviar(){
-  const nombre=$('at-nom').value.trim(),contacto=$('at-con').value.trim(),texto=$('at-txt').value.trim();
-  if(!nombre||!texto)return dlg({title:'Faltan datos',msg:'Escribe tu nombre y describe el problema.',ok:'Vale'});
-  try{
-    await firebase.firestore().collection('mensajes').add({nombre,contacto,tipo:$('at-tipo').value,texto,estado:'pendiente',fecha:new Date().toLocaleString('es-ES'),creado:Date.now()});
-    cerrarOv();
-    await dlg({title:'Enviado',msg:'Tu mensaje se ha enviado al administrador.',ok:'Vale'});
-  }catch(e){await dlg({title:'No se pudo enviar',msg:String(e.message||e),ok:'Vale'})}
-}
-async function mensajeAtendido(id){
-  try{await firebase.firestore().collection('mensajes').doc(id).update({estado:'atendido',atendidoPor:me?.id||'',atendido:new Date().toLocaleString('es-ES')})}catch(e){dbFail(e)}
-}
-function mensajesAtHtml(){
-  const L=mensajesAt.filter(m=>m.estado!=='atendido').sort((a,b)=>(b.creado||0)-(a.creado||0));
-  if(!L.length)return '';
-  return `<b style="display:block;margin:12px 0 6px">Atención al usuario</b>`+L.map(m=>`<div class="item" style="display:block"><b>${esc(m.nombre)}</b> · ${esc(m.tipo||'')}<br><small>${esc(m.contacto||'')} · ${esc(m.fecha||'')}</small><p style="white-space:pre-wrap;margin:6px 0">${esc(m.texto)}</p><button class="b s" onclick="mensajeAtendido('${m.id}')">Marcar atendido</button></div>`).join('');
-}
-// Políticas editables (autoguardado)
-let polBorr=null,polT=null;
-function polAdminHtml(){
-  polBorr={privacidad:polDe('privacidad'),cookies:polDe('cookies'),atencion:polDe('atencion')};
-  return `<small style="color:#6b5a45">Los cambios se guardan automáticamente y se ven en el pie de todas las pantallas.</small>
-  <label>Política de privacidad</label><textarea rows="6" oninput="polSet('privacidad',this.value)">${esc(polBorr.privacidad)}</textarea>
-  <label>Política de cookies</label><textarea rows="5" oninput="polSet('cookies',this.value)">${esc(polBorr.cookies)}</textarea>
-  <label>Texto del servicio de atención al usuario</label><textarea rows="3" oninput="polSet('atencion',this.value)">${esc(polBorr.atencion)}</textarea>
-  <small id="pol-estado" style="display:block;margin-top:6px;color:#7b6a55;min-height:18px"></small>`;
-}
-function polSet(k,v){polBorr[k]=v;const e=$('pol-estado');if(e)e.textContent='Guardando…';clearTimeout(polT);polT=setTimeout(()=>{Promise.resolve(store.setCfg({...cfg,pol:{...polBorr}})).then(()=>{const x=$('pol-estado');if(x)x.textContent='Guardado automáticamente ✓'}).catch(()=>{const x=$('pol-estado');if(x)x.textContent='No se pudo guardar.'})},600)}
-document.addEventListener('DOMContentLoaded',()=>{
-  document.body.insertAdjacentHTML('beforeend',pieLegalHtml());
-  document.body.style.paddingBottom='52px';
-  authListo.then(()=>firebase.firestore().collection('mensajes').onSnapshot(s=>{mensajesAt=s.docs.map(d=>({id:d.id,...d.data()}));if(me&&vista()==='admin')pintarAdmin()}));
-});
 
 // ===== Personas: datos de cada persona, roles y datos privados =====
 let personas=[],perQ='',perFotoTmp=null;
